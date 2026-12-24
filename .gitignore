@@ -1,3 +1,7 @@
 ﻿mesh-lan
 mesh-lan.exe
+build/
+control-plane/target/
+web/node_modules/
+web/dist/
 *.local.md

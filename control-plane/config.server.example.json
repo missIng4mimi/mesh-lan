@@ -1,0 +1,36 @@
+{
+  "bind_addr": "0.0.0.0:8080",
+  "web_dir": "../web/dist",
+  "access_key": "change-me-access-key",
+  "auth_secret": "change-me-32-char-random-secret",
+  "nodes": [
+    {
+      "name": "ratkin-aliyun",
+      "role": "master",
+      "vip": "10.99.0.1",
+      "agent_url": "http://10.99.0.1:9100",
+      "agent_token": "replace-with-shared-agent-token"
+    },
+    {
+      "name": "ratkin-aliyun2",
+      "role": "proxy",
+      "vip": "10.99.0.2",
+      "agent_url": "http://10.99.0.2:9100",
+      "agent_token": "replace-with-shared-agent-token"
+    },
+    {
+      "name": "ratkin-tencent",
+      "role": "compute",
+      "vip": "10.99.0.3",
+      "agent_url": "http://10.99.0.3:9100",
+      "agent_token": "replace-with-shared-agent-token"
+    },
+    {
+      "name": "ratkin-huawei",
+      "role": "edge",
+      "vip": "10.99.0.4",
+      "agent_url": "http://10.99.0.4:9100",
+      "agent_token": "replace-with-shared-agent-token"
+    }
+  ]
+}

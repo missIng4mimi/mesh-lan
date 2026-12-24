@@ -1,0 +1,28 @@
+{
+  "node_name": "ratkin-aliyun",
+  "role": "master",
+  "vip": "10.99.0.1",
+  "bind_addr": "10.99.0.1:9100",
+  "agent_token": "replace-with-shared-agent-token",
+  "mesh_status_url": "http://127.0.0.1:51821/status",
+  "services": [
+    {
+      "name": "personal-hub",
+      "unit": "personal-hub.service",
+      "namespace": "business",
+      "kind": "backend"
+    },
+    {
+      "name": "gemini-qq-bot",
+      "unit": "gemini-qq-bot.service",
+      "namespace": "bot",
+      "kind": "backend"
+    },
+    {
+      "name": "mesh-lan",
+      "unit": "mesh-lan.service",
+      "namespace": "kube-system",
+      "kind": "network"
+    }
+  ]
+}

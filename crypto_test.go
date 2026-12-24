@@ -34,4 +34,24 @@ func TestCipherRoundTrip(t *testing.T) {
 	if err != nil || pt != packetTypeKeepalive || len(got) != 0 {
 		t.Fatalf("Open keepalive mismatch: pt=%d len=%d err=%v", pt, len(got), err)
 	}
+
+	// 验证 SealTo / OpenTo 缓冲复用以及 Ping/Pong 包类型
+	sealBuf := make([]byte, 0, 128)
+	openBuf := make([]byte, 0, 128)
+	for _, tc := range []struct {
+		pt      byte
+		payload []byte
+	}{
+		{packetTypePing, []byte{10, 99, 0, 1, 0, 0, 0, 0, 0, 0, 0, 42}},
+		{packetTypePong, []byte{10, 99, 0, 2, 0, 0, 0, 0, 0, 0, 0, 42}},
+	} {
+		sealBuf, err = c.SealTo(sealBuf, tc.pt, tc.payload)
+		if err != nil {
+			t.Fatalf("SealTo(%d): %v", tc.pt, err)
+		}
+		pt, got, err = c.OpenTo(openBuf, sealBuf)
+		if err != nil || pt != tc.pt || !bytes.Equal(got, tc.payload) {
+			t.Fatalf("OpenTo(%d) mismatch: pt=%d got=%v err=%v", tc.pt, pt, got, err)
+		}
+	}
 }
