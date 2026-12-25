@@ -1,24 +1,33 @@
 use crate::auth::{sign_token, verify_token};
 use crate::model::{
-    ClusterOverview, LogsResponse, NodeInfo, NodeTarget, PodActionResponse, PodInfo, ServerConfig,
+    ClusterEvent, ClusterOverview, LogsResponse, MetricsHistoryResponse, NamespaceSummary,
+    NodeInfo, NodeMetricPoint, NodeTarget, PodActionResponse, PodInfo, ServerConfig, ServiceSpec,
+    WorkloadActionResponse,
 };
 use axum::{
     async_trait,
     extract::{FromRequestParts, Path, Query, State},
     http::{request::Parts, HeaderMap, StatusCode},
-    routing::{get, post},
+    routing::{delete, get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::sync::RwLock;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
+
+const MAX_METRIC_POINTS: usize = 60;
+const MAX_SERVER_EVENTS: usize = 200;
 
 #[derive(Clone)]
 struct ServerState {
     cfg: Arc<ServerConfig>,
     http: reqwest::Client,
+    metrics_history: Arc<RwLock<HashMap<String, VecDeque<NodeMetricPoint>>>>,
+    server_events: Arc<RwLock<VecDeque<ClusterEvent>>>,
 }
 
 struct AuthUser {
@@ -71,6 +80,21 @@ struct LogsQuery {
     lines: Option<usize>,
 }
 
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+async fn push_server_event(events: &RwLock<VecDeque<ClusterEvent>>, ev: ClusterEvent) {
+    let mut guard = events.write().await;
+    guard.push_front(ev);
+    while guard.len() > MAX_SERVER_EVENTS {
+        guard.pop_back();
+    }
+}
+
 pub async fn run_server(cfg: ServerConfig) -> Result<(), Box<dyn std::error::Error>> {
     let bind_addr = cfg.bind_addr.clone();
     let web_dir = cfg.web_dir.clone();
@@ -78,9 +102,17 @@ pub async fn run_server(cfg: ServerConfig) -> Result<(), Box<dyn std::error::Err
     let state = ServerState {
         cfg: Arc::new(cfg),
         http: reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(4))
+            .timeout(Duration::from_secs(4))
             .build()?,
+        metrics_history: Arc::new(RwLock::new(HashMap::new())),
+        server_events: Arc::new(RwLock::new(VecDeque::with_capacity(MAX_SERVER_EVENTS))),
     };
+
+    // Background metrics collector (15s interval)
+    let collector_state = state.clone();
+    tokio::spawn(async move {
+        run_metrics_collector(collector_state).await;
+    });
 
     let spa_service =
         ServeDir::new(&web_dir).fallback(ServeFile::new(format!("{web_dir}/index.html")));
@@ -92,6 +124,12 @@ pub async fn run_server(cfg: ServerConfig) -> Result<(), Box<dyn std::error::Err
         .route("/api/cluster/overview", get(handle_overview))
         .route("/api/pods/:node/:name/:action", post(handle_pod_action))
         .route("/api/pods/:node/:name/logs", get(handle_pod_logs))
+        // K8s-aligned v1 APIs
+        .route("/api/v1/namespaces", get(handle_namespaces))
+        .route("/api/v1/nodes/:node/workloads", post(handle_register_workload))
+        .route("/api/v1/nodes/:node/workloads/:name", delete(handle_delete_workload))
+        .route("/api/v1/events", get(handle_events))
+        .route("/api/v1/metrics/history", get(handle_metrics_history))
         .fallback_service(spa_service)
         .layer(CorsLayer::permissive())
         .with_state(state);
@@ -100,6 +138,63 @@ pub async fn run_server(cfg: ServerConfig) -> Result<(), Box<dyn std::error::Err
     println!("mesh-control-plane server listening on {bind_addr} (web_dir={web_dir})");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+async fn run_metrics_collector(state: ServerState) {
+    let mut ticker = tokio::time::interval(Duration::from_secs(15));
+    loop {
+        ticker.tick().await;
+        let ts = now_secs();
+        let mut handles = Vec::with_capacity(state.cfg.nodes.len());
+        for target in state.cfg.nodes.iter().cloned() {
+            let http = state.http.clone();
+            handles.push(tokio::spawn(async move { fetch_node_info_only(http, target).await }));
+        }
+
+        let mut points = Vec::with_capacity(handles.len());
+        for h in handles {
+            if let Ok(info) = h.await {
+                points.push((
+                    info.name.clone(),
+                    NodeMetricPoint {
+                        timestamp: ts,
+                        load_1m: info.load_1m,
+                        mem_used_mb: info.mem_used_mb,
+                        mem_total_mb: info.mem_total_mb,
+                        online: info.online,
+                    },
+                ));
+            }
+        }
+
+        let mut guard = state.metrics_history.write().await;
+        for (node_name, pt) in points {
+            let q = guard
+                .entry(node_name)
+                .or_insert_with(|| VecDeque::with_capacity(MAX_METRIC_POINTS));
+            q.push_back(pt);
+            while q.len() > MAX_METRIC_POINTS {
+                q.pop_front();
+            }
+        }
+    }
+}
+
+async fn fetch_node_info_only(http: reqwest::Client, target: NodeTarget) -> NodeInfo {
+    let base = target.agent_url.trim_end_matches('/');
+    match http
+        .get(format!("{base}/agent/info"))
+        .header("X-Agent-Token", &target.agent_token)
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => resp
+            .json::<NodeInfo>()
+            .await
+            .unwrap_or_else(|e| offline_node(&target, format!("invalid info json: {e}"))),
+        Ok(resp) => offline_node(&target, format!("agent info HTTP {}", resp.status())),
+        Err(e) => offline_node(&target, format!("unreachable: {e}")),
+    }
 }
 
 async fn handle_health() -> Json<serde_json::Value> {
@@ -197,16 +292,45 @@ async fn handle_overview(
         }
     }
 
-    let generated_at = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-
     Json(ClusterOverview {
-        generated_at,
+        generated_at: now_secs(),
         nodes,
         pods,
     })
+}
+
+async fn handle_namespaces(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+) -> Json<Vec<NamespaceSummary>> {
+    let mut handles = Vec::with_capacity(state.cfg.nodes.len());
+    for target in state.cfg.nodes.iter().cloned() {
+        let http = state.http.clone();
+        handles.push(tokio::spawn(async move { fetch_node_data(http, target).await }));
+    }
+
+    let mut map: BTreeMap<String, NamespaceSummary> = BTreeMap::new();
+    for handle in handles {
+        if let Ok((_, node_pods)) = handle.await {
+            for p in node_pods {
+                let entry = map.entry(p.namespace.clone()).or_insert_with(|| NamespaceSummary {
+                    name: p.namespace.clone(),
+                    total_pods: 0,
+                    running_pods: 0,
+                    unhealthy_pods: 0,
+                });
+                entry.total_pods += 1;
+                if p.status == "Running" {
+                    entry.running_pods += 1;
+                }
+                if p.status == "CrashLoopBackOff" || p.probe_status == "Unhealthy" {
+                    entry.unhealthy_pods += 1;
+                }
+            }
+        }
+    }
+
+    Json(map.into_values().collect())
 }
 
 fn find_node<'a>(cfg: &'a ServerConfig, node_name: &str) -> Result<&'a NodeTarget, (StatusCode, String)> {
@@ -245,7 +369,32 @@ async fn handle_pod_action(
         .json::<PodActionResponse>()
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("invalid agent response: {e}")))?;
+
+    let ts = now_secs();
+    push_server_event(
+        &state.server_events,
+        ClusterEvent {
+            id: format!("srv-{node}-{name}-{action}-{ts}"),
+            timestamp: ts,
+            node: node.clone(),
+            namespace: "-".to_string(),
+            involved_object: name.clone(),
+            event_type: if action == "stop" { "Warning" } else { "Normal" }.to_string(),
+            reason: format!("Pod{}", capitalize(&action)),
+            message: body.message.clone(),
+        },
+    )
+    .await;
+
     Ok(Json(body))
+}
+
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        None => String::new(),
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+    }
 }
 
 async fn handle_pod_logs(
@@ -279,4 +428,150 @@ async fn handle_pod_logs(
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("invalid agent response: {e}")))?;
     Ok(Json(body))
+}
+
+async fn handle_register_workload(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+    Path(node): Path<String>,
+    Json(spec): Json<ServiceSpec>,
+) -> Result<Json<WorkloadActionResponse>, (StatusCode, String)> {
+    let target = find_node(&state.cfg, &node)?;
+    let base = target.agent_url.trim_end_matches('/');
+    let resp = state
+        .http
+        .post(format!("{base}/agent/workloads"))
+        .header("X-Agent-Token", &target.agent_token)
+        .json(&spec)
+        .send()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("agent unreachable: {e}")))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return Err((
+            StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
+            text,
+        ));
+    }
+
+    let body = resp
+        .json::<WorkloadActionResponse>()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("invalid agent response: {e}")))?;
+
+    let ts = now_secs();
+    push_server_event(
+        &state.server_events,
+        ClusterEvent {
+            id: format!("srv-reg-{node}-{}-{ts}", body.name),
+            timestamp: ts,
+            node,
+            namespace: spec.namespace,
+            involved_object: body.name.clone(),
+            event_type: "Normal".to_string(),
+            reason: "WorkloadRegistered".to_string(),
+            message: body.message.clone(),
+        },
+    )
+    .await;
+
+    Ok(Json(body))
+}
+
+async fn handle_delete_workload(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+    Path((node, name)): Path<(String, String)>,
+) -> Result<Json<WorkloadActionResponse>, (StatusCode, String)> {
+    let target = find_node(&state.cfg, &node)?;
+    let base = target.agent_url.trim_end_matches('/');
+    let resp = state
+        .http
+        .delete(format!("{base}/agent/workloads/{name}"))
+        .header("X-Agent-Token", &target.agent_token)
+        .send()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("agent unreachable: {e}")))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return Err((
+            StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
+            text,
+        ));
+    }
+
+    let body = resp
+        .json::<WorkloadActionResponse>()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("invalid agent response: {e}")))?;
+
+    let ts = now_secs();
+    push_server_event(
+        &state.server_events,
+        ClusterEvent {
+            id: format!("srv-del-{node}-{name}-{ts}"),
+            timestamp: ts,
+            node,
+            namespace: "-".to_string(),
+            involved_object: name,
+            event_type: "Normal".to_string(),
+            reason: "WorkloadRemoved".to_string(),
+            message: body.message.clone(),
+        },
+    )
+    .await;
+
+    Ok(Json(body))
+}
+
+async fn handle_events(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+) -> Json<Vec<ClusterEvent>> {
+    let mut all_events: Vec<ClusterEvent> = state.server_events.read().await.iter().cloned().collect();
+
+    let mut handles = Vec::with_capacity(state.cfg.nodes.len());
+    for target in state.cfg.nodes.iter().cloned() {
+        let http = state.http.clone();
+        handles.push(tokio::spawn(async move {
+            let base = target.agent_url.trim_end_matches('/');
+            match http
+                .get(format!("{base}/agent/events"))
+                .header("X-Agent-Token", &target.agent_token)
+                .send()
+                .await
+            {
+                Ok(resp) if resp.status().is_success() => {
+                    resp.json::<Vec<ClusterEvent>>().await.unwrap_or_default()
+                }
+                _ => Vec::new(),
+            }
+        }));
+    }
+
+    for h in handles {
+        if let Ok(mut evs) = h.await {
+            all_events.append(&mut evs);
+        }
+    }
+
+    all_events.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+    all_events.truncate(200);
+    Json(all_events)
+}
+
+async fn handle_metrics_history(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+) -> Json<MetricsHistoryResponse> {
+    let guard = state.metrics_history.read().await;
+    let nodes = guard
+        .iter()
+        .map(|(k, v)| (k.clone(), v.iter().cloned().collect()))
+        .collect();
+    Json(MetricsHistoryResponse { nodes })
 }

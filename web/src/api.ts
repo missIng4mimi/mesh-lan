@@ -27,6 +27,23 @@ export interface NodeInfo {
   error?: string | null;
 }
 
+export interface ProbeSpec {
+  kind: 'http' | 'tcp';
+  target: string;
+  interval_sec?: number;
+  timeout_ms?: number;
+}
+
+export interface ServiceWorkloadSpec {
+  name: string;
+  unit: string;
+  namespace: string;
+  kind: string;
+  labels?: Record<string, string>;
+  probe?: ProbeSpec | null;
+  restart_policy?: 'Always' | 'OnFailure' | 'Never';
+}
+
 export interface PodInfo {
   name: string;
   unit: string;
@@ -38,6 +55,11 @@ export interface PodInfo {
   sub_state: string;
   memory_mb: number;
   pid: number;
+  labels?: Record<string, string>;
+  probe_status?: string;
+  probe_message?: string | null;
+  restart_count?: number;
+  restart_policy?: string;
 }
 
 export interface ClusterOverview {
@@ -54,12 +76,49 @@ export interface PodActionResponse {
   message: string;
 }
 
+export interface WorkloadActionResponse {
+  ok: boolean;
+  node: string;
+  name: string;
+  message: string;
+}
+
 export interface LogsResponse {
   node: string;
   name: string;
   unit: string;
   lines: number;
   logs: string;
+}
+
+export interface ClusterEvent {
+  id: string;
+  timestamp: number;
+  node: string;
+  namespace: string;
+  involved_object: string;
+  event_type: 'Normal' | 'Warning' | string;
+  reason: string;
+  message: string;
+}
+
+export interface NamespaceSummary {
+  name: string;
+  total_pods: number;
+  running_pods: number;
+  unhealthy_pods: number;
+}
+
+export interface NodeMetricPoint {
+  timestamp: number;
+  load_1m: number;
+  mem_used_mb: number;
+  mem_total_mb: number;
+  online: boolean;
+}
+
+export interface MetricsHistoryResponse {
+  nodes: Record<string, NodeMetricPoint[]>;
 }
 
 const TOKEN_KEY = 'mesh_lan_token';
@@ -133,4 +192,36 @@ export function getPodLogs(node: string, name: string, lines = 120): Promise<Log
   return apiFetch<LogsResponse>(
     `/api/pods/${encodeURIComponent(node)}/${encodeURIComponent(name)}/logs?lines=${lines}`
   );
+}
+
+export function registerWorkload(
+  node: string,
+  spec: ServiceWorkloadSpec
+): Promise<WorkloadActionResponse> {
+  return apiFetch<WorkloadActionResponse>(
+    `/api/v1/nodes/${encodeURIComponent(node)}/workloads`,
+    {
+      method: 'POST',
+      body: JSON.stringify(spec),
+    }
+  );
+}
+
+export function deleteWorkload(node: string, name: string): Promise<WorkloadActionResponse> {
+  return apiFetch<WorkloadActionResponse>(
+    `/api/v1/nodes/${encodeURIComponent(node)}/workloads/${encodeURIComponent(name)}`,
+    { method: 'DELETE' }
+  );
+}
+
+export function getEvents(): Promise<ClusterEvent[]> {
+  return apiFetch<ClusterEvent[]>('/api/v1/events');
+}
+
+export function getMetricsHistory(): Promise<MetricsHistoryResponse> {
+  return apiFetch<MetricsHistoryResponse>('/api/v1/metrics/history');
+}
+
+export function getNamespaces(): Promise<NamespaceSummary[]> {
+  return apiFetch<NamespaceSummary[]>('/api/v1/namespaces');
 }

@@ -1,6 +1,27 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProbeSpec {
+    /// "http" or "tcp"
+    pub kind: String,
+    /// e.g. "http://127.0.0.1:8080/health" or "127.0.0.1:5432"
+    pub target: String,
+    #[serde(default = "default_probe_interval")]
+    pub interval_sec: u64,
+    #[serde(default = "default_probe_timeout")]
+    pub timeout_ms: u64,
+}
+
+fn default_probe_interval() -> u64 {
+    15
+}
+
+fn default_probe_timeout() -> u64 {
+    2000
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ServiceSpec {
     pub name: String,
     pub unit: String,
@@ -8,6 +29,12 @@ pub struct ServiceSpec {
     pub namespace: String,
     #[serde(default = "default_kind")]
     pub kind: String,
+    #[serde(default)]
+    pub labels: HashMap<String, String>,
+    #[serde(default)]
+    pub probe: Option<ProbeSpec>,
+    #[serde(default = "default_restart_policy")]
+    pub restart_policy: String,
 }
 
 fn default_namespace() -> String {
@@ -16,6 +43,10 @@ fn default_namespace() -> String {
 
 fn default_kind() -> String {
     "backend".to_string()
+}
+
+fn default_restart_policy() -> String {
+    "Always".to_string()
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -107,6 +138,20 @@ pub struct PodInfo {
     pub sub_state: String,
     pub memory_mb: f64,
     pub pid: u32,
+    #[serde(default)]
+    pub labels: HashMap<String, String>,
+    #[serde(default = "default_probe_status")]
+    pub probe_status: String,
+    #[serde(default)]
+    pub probe_message: Option<String>,
+    #[serde(default)]
+    pub restart_count: u32,
+    #[serde(default = "default_restart_policy")]
+    pub restart_policy: String,
+}
+
+fn default_probe_status() -> String {
+    "None".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,4 +177,47 @@ pub struct LogsResponse {
     pub unit: String,
     pub lines: usize,
     pub logs: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClusterEvent {
+    pub id: String,
+    pub timestamp: u64,
+    pub node: String,
+    pub namespace: String,
+    pub involved_object: String,
+    /// "Normal" | "Warning"
+    pub event_type: String,
+    pub reason: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NamespaceSummary {
+    pub name: String,
+    pub total_pods: usize,
+    pub running_pods: usize,
+    pub unhealthy_pods: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NodeMetricPoint {
+    pub timestamp: u64,
+    pub load_1m: f64,
+    pub mem_used_mb: u64,
+    pub mem_total_mb: u64,
+    pub online: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricsHistoryResponse {
+    pub nodes: HashMap<String, Vec<NodeMetricPoint>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkloadActionResponse {
+    pub ok: bool,
+    pub node: String,
+    pub name: String,
+    pub message: String,
 }

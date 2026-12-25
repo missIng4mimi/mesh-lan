@@ -74,31 +74,75 @@ $NodeDefs = @(
     @{
         name = "ratkin-aliyun"; role = "master"; vip = "10.99.0.1"; mesh_status = "http://127.0.0.1:51821/status"
         services = @(
-            @{ name = "personal-hub"; unit = "personal-hub.service"; namespace = "business"; kind = "backend" },
-            @{ name = "gemini-qq-bot"; unit = "gemini-qq-bot.service"; namespace = "bot"; kind = "backend" },
-            @{ name = "postgresql"; unit = "postgresql@14-main.service"; namespace = "database"; kind = "db" },
-            @{ name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network" }
+            @{
+                name = "personal-hub"; unit = "personal-hub.service"; namespace = "business"; kind = "backend"
+                labels = @{ app = "personal-hub"; tier = "business"; stack = "merged" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:8765"; interval_sec = 15; timeout_ms = 2000 }
+                restart_policy = "Always"
+            },
+            @{
+                name = "gemini-qq-bot"; unit = "gemini-qq-bot.service"; namespace = "bot"; kind = "backend"
+                labels = @{ app = "gemini-qq-bot"; tier = "bot"; proxy = "aliyun2" }
+                restart_policy = "Always"
+            },
+            @{
+                name = "postgresql"; unit = "postgresql@14-main.service"; namespace = "database"; kind = "db"
+                labels = @{ app = "postgresql"; tier = "data" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:5432"; interval_sec = 15; timeout_ms = 2000 }
+                restart_policy = "Always"
+            },
+            @{
+                name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network"
+                labels = @{ app = "mesh-lan"; role = "hub" }
+                restart_policy = "Always"
+            }
         )
     },
     @{
         name = "ratkin-aliyun2"; role = "proxy"; vip = "10.99.0.2"; mesh_status = $null
         services = @(
-            @{ name = "mihomo"; unit = "mihomo.service"; namespace = "network"; kind = "proxy" },
-            @{ name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network" }
+            @{
+                name = "mihomo"; unit = "mihomo.service"; namespace = "network"; kind = "proxy"
+                labels = @{ app = "mihomo"; tier = "gateway" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:7890"; interval_sec = 15; timeout_ms = 2000 }
+                restart_policy = "Always"
+            },
+            @{
+                name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network"
+                labels = @{ app = "mesh-lan"; role = "peer" }
+                restart_policy = "Always"
+            }
         )
     },
     @{
         name = "ratkin-tencent"; role = "compute"; vip = "10.99.0.3"; mesh_status = $null
         services = @(
-            @{ name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network" }
+            @{
+                name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network"
+                labels = @{ app = "mesh-lan"; role = "peer" }
+                restart_policy = "Always"
+            }
         )
     },
     @{
         name = "ratkin-huawei"; role = "edge"; vip = "10.99.0.4"; mesh_status = $null
         services = @(
-            @{ name = "hsk-admin"; unit = "hsk-admin.service"; namespace = "web"; kind = "backend" },
-            @{ name = "nginx"; unit = "nginx.service"; namespace = "web"; kind = "gateway" },
-            @{ name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network" }
+            @{
+                name = "hsk-admin"; unit = "hsk-admin.service"; namespace = "web"; kind = "backend"
+                labels = @{ app = "hsk-admin"; tier = "web" }
+                restart_policy = "Always"
+            },
+            @{
+                name = "nginx"; unit = "nginx.service"; namespace = "web"; kind = "gateway"
+                labels = @{ app = "nginx"; tier = "ingress" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:80"; interval_sec = 15; timeout_ms = 2000 }
+                restart_policy = "Always"
+            },
+            @{
+                name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network"
+                labels = @{ app = "mesh-lan"; role = "peer" }
+                restart_policy = "Always"
+            }
         )
     }
 )
