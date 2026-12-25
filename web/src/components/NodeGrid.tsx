@@ -18,23 +18,23 @@ interface NodeGridProps {
 
 export function NodeGrid({ nodes, theme, t, onSelectNodePods }: NodeGridProps) {
   return (
-    <section className="space-y-3">
+    <section className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <Server className="h-4 w-4 text-[var(--accent-primary)]" />
+        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          <Server className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           {t('nodes.title')}
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-normal tabular-nums text-[var(--text-muted)]">
+          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px] font-normal tabular-nums text-[var(--text-muted)]">
             {nodes.length}
           </span>
         </h2>
       </div>
 
       {nodes.length === 0 ? (
-        <div className="glass-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
+        <div className="ops-panel p-6 text-center text-xs text-[var(--text-muted)]">
           {t('nodes.empty')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {nodes.map((node) => {
             const memPct =
               node.mem_total_mb > 0
@@ -44,28 +44,28 @@ export function NodeGrid({ nodes, theme, t, onSelectNodePods }: NodeGridProps) {
             return (
               <div
                 key={node.name}
-                className="glass-card glass-card-hover flex flex-col justify-between rounded-2xl p-4 space-y-3"
+                className="ops-panel ops-panel-hover flex flex-col justify-between p-3 space-y-2.5"
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
                         <span
-                          className={`h-2 w-2 rounded-full ${
+                          className={`h-2 w-2 shrink-0 rounded-full ${
                             node.online ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
                           }`}
                         />
-                        <span className="text-sm font-semibold text-[var(--text-primary)]">
+                        <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
                           {node.name}
                         </span>
                       </div>
-                      <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-muted)]">
                         {node.vip}
                         {node.hostname ? ` · ${node.hostname}` : ''}
                       </p>
                     </div>
                     <span
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${roleBadgeClass(
+                      className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${roleBadgeClass(
                         node.role,
                         theme
                       )}`}
@@ -76,16 +76,16 @@ export function NodeGrid({ nodes, theme, t, onSelectNodePods }: NodeGridProps) {
 
                   {node.online ? (
                     <>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs text-[var(--text-secondary)]">
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[11px] text-[var(--text-secondary)]">
                           <span>{t('common.memory')}</span>
                           <span className="font-mono tabular-nums">
                             {formatBytesMb(node.mem_used_mb)} / {formatBytesMb(node.mem_total_mb)} ({memPct}%)
                           </span>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800/80">
+                        <div className="h-1.5 w-full overflow-hidden rounded-sm bg-[var(--bg-input)]">
                           <div
-                            className={`h-full rounded-full transition-all duration-300 ${
+                            className={`h-full transition-all duration-300 ${
                               memPct > 85 ? 'bg-rose-500' : 'bg-[var(--accent-primary)]'
                             }`}
                             style={{ width: `${memPct}%` }}
@@ -93,19 +93,31 @@ export function NodeGrid({ nodes, theme, t, onSelectNodePods }: NodeGridProps) {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--text-secondary)] tabular-nums">
-                        <span className="font-mono">Load: {node.load_1m.toFixed(2)}</span>
-                        <span className="font-mono">Up: {formatUptime(node.uptime_sec)}</span>
+                      <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-2 text-[11px] tabular-nums">
+                        <div className="flex items-center justify-between rounded bg-[var(--bg-input)] px-2 py-1">
+                          <span className="text-[var(--text-muted)]">Load</span>
+                          <span className="font-mono text-[var(--text-primary)]">
+                            {node.load_1m.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between rounded bg-[var(--bg-input)] px-2 py-1">
+                          <span className="text-[var(--text-muted)]">Up</span>
+                          <span className="font-mono text-[var(--text-primary)]">
+                            {formatUptime(node.uptime_sec)}
+                          </span>
+                        </div>
                       </div>
 
                       {node.mesh && node.mesh.peers.length > 0 && (
-                        <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
-                          <div className="text-[11px] text-[var(--text-muted)]">Mesh Peers RTT</div>
-                          <div className="flex flex-wrap gap-1.5">
+                        <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                          <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                            Mesh Peers RTT
+                          </div>
+                          <div className="flex flex-wrap gap-1">
                             {node.mesh.peers.map((peer) => (
                               <span
                                 key={peer.vip}
-                                className={`rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${getRttColorClass(
+                                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${getRttColorClass(
                                   peer.rtt_ms
                                 )}`}
                               >
@@ -117,20 +129,20 @@ export function NodeGrid({ nodes, theme, t, onSelectNodePods }: NodeGridProps) {
                       )}
                     </>
                   ) : (
-                    <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300 break-all">
+                    <div className="rounded border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-300 break-all">
                       {t('topo.offlineErr', { err: node.error || t('topo.agentUnreachable') })}
                     </div>
                   )}
                 </div>
 
-                <div className="border-t border-[var(--border-subtle)] pt-2.5">
+                <div className="border-t border-[var(--border-subtle)] pt-2">
                   <button
                     type="button"
                     onClick={() => onSelectNodePods(node.name)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
                   >
                     {t('nodes.viewPods')}
-                    <ArrowUpRight className="h-3.5 w-3.5" />
+                    <ArrowUpRight className="h-3 w-3" />
                   </button>
                 </div>
               </div>

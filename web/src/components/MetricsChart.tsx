@@ -34,9 +34,9 @@ export function MetricsChart({ history, nodes, t }: MetricsChartProps) {
       return { memPath: '', loadPath: '', latestMemPct: 0, latestLoad: 0 };
     }
     const width = 560;
-    const height = 140;
-    const padX = 12;
-    const padY = 14;
+    const height = 128;
+    const padX = 10;
+    const padY = 12;
     const innerW = width - padX * 2;
     const innerH = height - padY * 2;
 
@@ -68,11 +68,11 @@ export function MetricsChart({ history, nodes, t }: MetricsChartProps) {
   }, [points]);
 
   return (
-    <section className="glass-card rounded-2xl p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section className="ops-panel overflow-hidden h-full flex flex-col">
+      <div className="ops-panel-header flex-wrap">
         <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-[var(--accent-primary)]" />
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+          <Activity className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <h2 className="text-xs font-semibold text-[var(--text-primary)]">
             {t('metrics.title')}
           </h2>
         </div>
@@ -97,7 +97,7 @@ export function MetricsChart({ history, nodes, t }: MetricsChartProps) {
             value={activeNode}
             onChange={(e) => setSelectedNode(e.target.value)}
             aria-label="Select trend node"
-            className="themed-input rounded-lg px-2.5 py-1 text-xs text-[var(--text-secondary)]"
+            className="themed-input h-6 px-2 text-[11px] text-[var(--text-secondary)]"
           >
             {nodeNames.map((name) => (
               <option key={name} value={name}>
@@ -108,27 +108,29 @@ export function MetricsChart({ history, nodes, t }: MetricsChartProps) {
         </div>
       </div>
 
-      {points.length < 2 ? (
-        <div className="flex h-36 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] text-xs text-[var(--text-muted)]">
-          {t('metrics.collecting')}
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
-          <svg viewBox="0 0 560 140" className="h-36 w-full">
-            <line x1="12" y1="35" x2="548" y2="35" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
-            <line x1="12" y1="70" x2="548" y2="70" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
-            <line x1="12" y1="105" x2="548" y2="105" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
-
-            <path d={memPath} fill="none" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" />
-            <path d={loadPath} fill="none" stroke="#34d399" strokeWidth="2.0" strokeLinecap="round" />
-          </svg>
-          <div className="flex justify-between px-2 text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
-            <span>{formatTimestamp(points[0].timestamp * 1000)}</span>
-            <span>{t('metrics.samples', { count: points.length })}</span>
-            <span>{formatTimestamp(points[points.length - 1].timestamp * 1000)}</span>
+      <div className="p-3 flex-1 flex flex-col justify-center">
+        {points.length < 2 ? (
+          <div className="flex h-32 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] text-xs text-[var(--text-muted)]">
+            {t('metrics.collecting')}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="overflow-hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
+            <svg viewBox="0 0 560 128" className="h-32 w-full">
+              <line x1="10" y1="32" x2="550" y2="32" stroke="rgba(148,163,184,0.1)" strokeDasharray="3 3" />
+              <line x1="10" y1="64" x2="550" y2="64" stroke="rgba(148,163,184,0.1)" strokeDasharray="3 3" />
+              <line x1="10" y1="96" x2="550" y2="96" stroke="rgba(148,163,184,0.1)" strokeDasharray="3 3" />
+
+              <path d={memPath} fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
+              <path d={loadPath} fill="none" stroke="#34d399" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            <div className="flex justify-between px-1.5 text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
+              <span>{formatTimestamp(points[0].timestamp * 1000)}</span>
+              <span>{t('metrics.samples', { count: points.length })}</span>
+              <span>{formatTimestamp(points[points.length - 1].timestamp * 1000)}</span>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

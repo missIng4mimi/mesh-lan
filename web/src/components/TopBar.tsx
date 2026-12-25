@@ -1,170 +1,110 @@
-import {
-  Bell,
-  Box,
-  Languages,
-  LayoutDashboard,
-  LogOut,
-  Network,
-  RefreshCw,
-  Server,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Menu, RefreshCw } from 'lucide-react';
 import { TFunction, TranslationKey } from '../i18n';
-import { ThemeMode } from '../theme';
 import { formatTimestamp } from '../utils/format';
+import { ActiveTab } from './Sidebar';
 
-export type ActiveTab = 'overview' | 'topology' | 'nodes' | 'pods' | 'gateway' | 'events';
 export type RefreshIntervalSec = 5 | 15 | 0;
 
 interface TopBarProps {
-  theme: ThemeMode;
-  onToggleTheme: () => void;
-  onToggleLocale: () => void;
   t: TFunction;
-  username: string;
   activeTab: ActiveTab;
-  onChangeTab: (tab: ActiveTab) => void;
+  onlineNodes: number;
+  totalNodes: number;
+  abnormalPods: number;
   refreshInterval: RefreshIntervalSec;
   onChangeRefreshInterval: (sec: RefreshIntervalSec) => void;
   lastUpdatedAt: number;
   loading: boolean;
   onRefresh: () => void;
-  onLogout: () => void;
+  onOpenMobileMenu: () => void;
 }
 
-const TABS: { id: ActiveTab; labelKey: TranslationKey; icon: typeof LayoutDashboard }[] = [
-  { id: 'overview', labelKey: 'tab.overview', icon: LayoutDashboard },
-  { id: 'topology', labelKey: 'tab.topology', icon: Share2 },
-  { id: 'nodes', labelKey: 'tab.nodes', icon: Server },
-  { id: 'pods', labelKey: 'tab.pods', icon: Box },
-  { id: 'gateway', labelKey: 'tab.gateway', icon: ShieldCheck },
-  { id: 'events', labelKey: 'tab.events', icon: Bell },
-];
+const TAB_TITLE_KEYS: Record<ActiveTab, TranslationKey> = {
+  overview: 'tab.overview',
+  topology: 'tab.topology',
+  nodes: 'tab.nodes',
+  pods: 'tab.pods',
+  gateway: 'tab.gateway',
+  events: 'tab.events',
+};
 
 export function TopBar({
-  theme,
-  onToggleTheme,
-  onToggleLocale,
   t,
-  username,
   activeTab,
-  onChangeTab,
+  onlineNodes,
+  totalNodes,
+  abnormalPods,
   refreshInterval,
   onChangeRefreshInterval,
   lastUpdatedAt,
   loading,
   onRefresh,
-  onLogout,
+  onOpenMobileMenu,
 }: TopBarProps) {
+  const allHealthy = totalNodes > 0 && onlineNodes === totalNodes && abnormalPods === 0;
+
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Brand + Tabs */}
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-              <Network className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
-                  mesh-lan
-                </span>
-                <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                  10.99.0.0/24
-                </span>
-              </div>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Control Plane · {username}
-              </p>
-            </div>
-          </div>
+    <header className="sticky top-0 z-30 flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] px-4">
+      {/* Left: Mobile Menu + Current View + Cluster Health Pill */}
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="lg:hidden inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          aria-label="Open navigation"
+        >
+          <Menu className="h-4 w-4" />
+        </button>
 
-          <nav className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-1">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => onChangeTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{t(tab.labelKey)}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+        <h1 className="truncate text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+          {t(TAB_TITLE_KEYS[activeTab])}
+        </h1>
 
-        {/* Right Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden md:inline-block font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-            {t('topbar.updatedAt')} {formatTimestamp(lastUpdatedAt)}
-          </span>
-
-          <select
-            value={refreshInterval}
-            onChange={(e) => onChangeRefreshInterval(Number(e.target.value) as RefreshIntervalSec)}
-            aria-label="Refresh interval"
-            className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
-          >
-            <option value={5}>{t('topbar.refresh5s')}</option>
-            <option value={15}>{t('topbar.refresh15s')}</option>
-            <option value={0}>{t('topbar.refreshManual')}</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-50"
-            title={t('common.refresh')}
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[var(--accent-primary)]' : ''}`} />
-            <span className="hidden sm:inline">{t('common.refresh')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleLocale}
-            className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
-            title="Switch Language"
-          >
-            <Languages className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            <span>{t('lang.switch')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
-            title="Switch Theme"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            <span className="hidden sm:inline">
-              {theme === 'aurora' ? t('theme.auroraShort') : t('theme.obsidianShort')}
+        <div className="hidden sm:flex items-center gap-2 border-l border-[var(--border-subtle)] pl-3">
+          {allHealthy ? (
+            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 tabular-nums">
+              <CheckCircle2 className="h-3 w-3" />
+              {onlineNodes}/{totalNodes} Nodes
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onLogout}
-            className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium hover:border-rose-500/40 hover:text-rose-300"
-            title={t('topbar.logout')}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t('topbar.logout')}</span>
-          </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 tabular-nums">
+              <AlertTriangle className="h-3 w-3" />
+              {onlineNodes}/{totalNodes} Nodes
+              {abnormalPods > 0 ? ` · ${abnormalPods} Abnormal` : ''}
+            </span>
+          )}
         </div>
+      </div>
+
+      {/* Right: Sync Timestamp + Interval + Refresh */}
+      <div className="flex items-center gap-2">
+        <span className="hidden md:inline-block font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+          {t('topbar.updatedAt')} {formatTimestamp(lastUpdatedAt)}
+        </span>
+
+        <select
+          value={refreshInterval}
+          onChange={(e) => onChangeRefreshInterval(Number(e.target.value) as RefreshIntervalSec)}
+          aria-label="Refresh interval"
+          className="themed-input h-7 px-2 text-[11px] text-[var(--text-secondary)]"
+        >
+          <option value={5}>{t('topbar.refresh5s')}</option>
+          <option value={15}>{t('topbar.refresh15s')}</option>
+          <option value={0}>{t('topbar.refreshManual')}</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          className="themed-btn-ghost inline-flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-medium disabled:opacity-50"
+          title={t('common.refresh')}
+        >
+          <RefreshCw
+            className={`h-3 w-3 ${loading ? 'animate-spin text-[var(--accent-primary)]' : ''}`}
+          />
+          <span className="hidden sm:inline">{t('common.refresh')}</span>
+        </button>
       </div>
     </header>
   );

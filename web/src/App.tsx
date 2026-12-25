@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Share2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Bell,
+  Box,
+  CheckCircle2,
+  RotateCw,
+  Server,
+  Share2,
+  Terminal,
+} from 'lucide-react';
 import {
   clearAuth,
   ClusterEvent,
@@ -30,12 +40,20 @@ import { MetricsChart } from './components/MetricsChart';
 import { NodeGrid } from './components/NodeGrid';
 import { PodTable } from './components/PodTable';
 import { RegisterWorkloadModal } from './components/RegisterWorkloadModal';
+import { ActiveTab, Sidebar } from './components/Sidebar';
 import { StatsStrip } from './components/StatsStrip';
 import { ToastContainer, ToastItem } from './components/ToastContainer';
-import { ActiveTab, RefreshIntervalSec, TopBar } from './components/TopBar';
+import { RefreshIntervalSec, TopBar } from './components/TopBar';
 import { TopologyView } from './components/TopologyView';
 import { useI18n } from './i18n';
 import { useTheme } from './theme';
+import {
+  formatBytesMb,
+  formatTimestamp,
+  formatUptime,
+  statusBadgeClass,
+  statusDotClass,
+} from './utils/format';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -57,8 +75,10 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(0);
 
-  // Navigation & filter state
+  // Navigation & layout state
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [refreshInterval, setRefreshInterval] = useState<RefreshIntervalSec>(5);
   const [nodeFilter, setNodeFilter] = useState<string>('all');
 
@@ -242,6 +262,31 @@ export default function App() {
     setActiveTab('pods');
   };
 
+  const nodes = overview?.nodes ?? [];
+  const pods = overview?.pods ?? [];
+
+  const onlineNodes = nodes.filter((n) => n.online).length;
+  const runningPods = pods.filter((p) => p.status === 'Running').length;
+  const abnormalPods = pods.filter(
+    (p) => p.status === 'CrashLoopBackOff' || p.status === 'Unknown'
+  ).length;
+  const warningEvents = events.filter((e) => e.event_type === 'Warning').length;
+  const expiringCerts = (gateway?.certs ?? []).filter((c) => c.days_left < 7).length;
+
+  // Overview quick-glance lists: prioritize non-Running pods, cap at 8
+  const overviewPods = useMemo(() => {
+    return [...pods]
+      .sort((a, b) => {
+        const aAbn = a.status !== 'Running' ? 0 : 1;
+        const bAbn = b.status !== 'Running' ? 0 : 1;
+        if (aAbn !== bAbn) return aAbn - bAbn;
+        return (b.memory_mb || 0) - (a.memory_mb || 0);
+      })
+      .slice(0, 8);
+  }, [pods]);
+
+  const overviewEvents = useMemo(() => events.slice(0, 6), [events]);
+
   if (!token) {
     return (
       <LoginView
@@ -256,12 +301,9 @@ export default function App() {
     );
   }
 
-  const nodes = overview?.nodes ?? [];
-  const pods = overview?.pods ?? [];
-
   return (
-    <div className="min-h-screen">
-      <TopBar
+    <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <Sidebar
         theme={theme}
         onToggleTheme={toggleTheme}
         onToggleLocale={toggleLocale}
@@ -269,45 +311,354 @@ export default function App() {
         username={username}
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        refreshInterval={refreshInterval}
-        onChangeRefreshInterval={setRefreshInterval}
-        lastUpdatedAt={lastUpdatedAt}
-        loading={loading}
-        onRefresh={() => void loadData()}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        counts={{
+          onlineNodes,
+          totalNodes: nodes.length,
+          runningPods,
+          totalPods: pods.length,
+          warningEvents,
+          expiringCerts,
+        }}
         onLogout={handleLogout}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        {errorMsg && (
-          <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
-            {t('err.overviewFailed', { err: errorMsg })}
-          </div>
-        )}
+      <div className="flex flex-1 min-w-0 flex-col">
+        <TopBar
+          t={t}
+          activeTab={activeTab}
+          onlineNodes={onlineNodes}
+          totalNodes={nodes.length}
+          abnormalPods={abnormalPods}
+          refreshInterval={refreshInterval}
+          onChangeRefreshInterval={setRefreshInterval}
+          lastUpdatedAt={lastUpdatedAt}
+          loading={loading}
+          onRefresh={() => void loadData()}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
 
-        {activeTab === 'overview' && (
-          <>
-            <StatsStrip overview={overview} t={t} />
-
-            <MetricsChart history={metricsHistory} nodes={nodes} t={t} />
-
-            <div className="flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setActiveTab('topology')}
-                className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium"
-              >
-                <Share2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                {t('topo.openBtn')}
-              </button>
+        <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-3 px-4 py-3">
+          {errorMsg && (
+            <div className="rounded-md border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {t('err.overviewFailed', { err: errorMsg })}
             </div>
+          )}
 
-            <NodeGrid
+          {activeTab === 'overview' && (
+            <div className="space-y-3">
+              <StatsStrip overview={overview} t={t} />
+
+              {/* Middle: Metrics Chart (7 cols) + Compact Node Status Table (5 cols) */}
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+                <div className="xl:col-span-7">
+                  <MetricsChart history={metricsHistory} nodes={nodes} t={t} />
+                </div>
+
+                <section className="ops-panel overflow-hidden xl:col-span-5 flex flex-col">
+                  <div className="ops-panel-header">
+                    <div className="flex items-center gap-2">
+                      <Server className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                      <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                        {t('nodes.title')}
+                      </h2>
+                      <span className="rounded bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                        {onlineNodes}/{nodes.length}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('topology')}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                      >
+                        <Share2 className="h-3 w-3" />
+                        {t('tab.topology')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('nodes')}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                      >
+                        {t('tab.nodes')}
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto flex-1">
+                    <table className="ops-table">
+                      <thead>
+                        <tr>
+                          <th>Node</th>
+                          <th>{t('common.memory')}</th>
+                          <th>Load</th>
+                          <th>Uptime</th>
+                          <th className="text-right">Pods</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {nodes.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-6 text-center text-[var(--text-muted)]">
+                              {t('nodes.empty')}
+                            </td>
+                          </tr>
+                        ) : (
+                          nodes.map((node) => {
+                            const memPct =
+                              node.mem_total_mb > 0
+                                ? Math.min(100, Math.round((node.mem_used_mb / node.mem_total_mb) * 100))
+                                : 0;
+                            return (
+                              <tr key={node.name}>
+                                <td>
+                                  <div className="flex items-center gap-1.5">
+                                    <span
+                                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                        node.online ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
+                                      }`}
+                                    />
+                                    <span className="font-medium text-[var(--text-primary)]">
+                                      {node.name}
+                                    </span>
+                                  </div>
+                                  <div className="pl-3 font-mono text-[10px] text-[var(--text-muted)]">
+                                    {node.vip}
+                                  </div>
+                                </td>
+                                <td className="min-w-[110px]">
+                                  {node.online ? (
+                                    <div className="space-y-1">
+                                      <div className="flex justify-between font-mono text-[10px] tabular-nums text-[var(--text-secondary)]">
+                                        <span>{formatBytesMb(node.mem_used_mb)}</span>
+                                        <span>{memPct}%</span>
+                                      </div>
+                                      <div className="h-1 w-full overflow-hidden rounded-sm bg-[var(--bg-input)]">
+                                        <div
+                                          className={`h-full ${
+                                            memPct > 85 ? 'bg-rose-500' : 'bg-[var(--accent-primary)]'
+                                          }`}
+                                          style={{ width: `${memPct}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-rose-400">{t('common.offline')}</span>
+                                  )}
+                                </td>
+                                <td className="font-mono tabular-nums text-[var(--text-secondary)]">
+                                  {node.online ? node.load_1m.toFixed(2) : '-'}
+                                </td>
+                                <td className="font-mono tabular-nums text-[var(--text-muted)]">
+                                  {node.online ? formatUptime(node.uptime_sec) : '-'}
+                                </td>
+                                <td className="text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleInspectNodePods(node.name)}
+                                    className="inline-flex items-center gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]"
+                                  >
+                                    Pods
+                                    <ArrowUpRight className="h-2.5 w-2.5" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+
+              {/* Bottom: Quick Pods Glance (7 cols) + Recent Events Stream (5 cols) */}
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+                <section className="ops-panel overflow-hidden xl:col-span-7 flex flex-col">
+                  <div className="ops-panel-header">
+                    <div className="flex items-center gap-2">
+                      <Box className="h-3.5 w-3.5 text-emerald-400" />
+                      <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                        {t('pods.title')}
+                      </h2>
+                      <span className="rounded bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                        {runningPods}/{pods.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('pods')}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                    >
+                      {t('tab.pods')}
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto flex-1">
+                    <table className="ops-table">
+                      <thead>
+                        <tr>
+                          <th>{t('pods.colName')}</th>
+                          <th>{t('pods.colNode')}</th>
+                          <th>{t('pods.colStatus')}</th>
+                          <th>{t('pods.colMemory')}</th>
+                          <th className="text-right">{t('pods.colActions')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overviewPods.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-6 text-center text-[var(--text-muted)]">
+                              {t('pods.empty')}
+                            </td>
+                          </tr>
+                        ) : (
+                          overviewPods.map((pod) => {
+                            const busy = actionBusyKey === `${pod.node}/${pod.name}`;
+                            return (
+                              <tr key={`${pod.node}/${pod.name}`}>
+                                <td>
+                                  <div className="font-medium text-[var(--text-primary)]">{pod.name}</div>
+                                  <div className="font-mono text-[10px] text-[var(--text-muted)]">
+                                    {pod.namespace} · {pod.unit}
+                                  </div>
+                                </td>
+                                <td className="font-mono text-[var(--text-secondary)]">{pod.node}</td>
+                                <td>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${statusBadgeClass(
+                                      pod.status
+                                    )}`}
+                                  >
+                                    <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass(pod.status)}`} />
+                                    {pod.status}
+                                  </span>
+                                </td>
+                                <td className="font-mono tabular-nums text-[var(--text-secondary)]">
+                                  {formatBytesMb(pod.memory_mb)}
+                                </td>
+                                <td className="text-right">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => handlePodActionRequest(pod, 'restart')}
+                                      title={t('pods.restart')}
+                                      className="themed-btn-ghost inline-flex h-6 w-6 items-center justify-center text-[var(--accent-primary)] disabled:opacity-50"
+                                    >
+                                      <RotateCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setLogTarget(pod)}
+                                      title={t('pods.logs')}
+                                      className="themed-btn-ghost inline-flex h-6 w-6 items-center justify-center"
+                                    >
+                                      <Terminal className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section className="ops-panel overflow-hidden xl:col-span-5 flex flex-col">
+                  <div className="ops-panel-header">
+                    <div className="flex items-center gap-2">
+                      <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                      <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                        {t('events.title')}
+                      </h2>
+                      {warningEvents > 0 && (
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-amber-300">
+                          {warningEvents} Warn
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('events')}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                    >
+                      {t('tab.events')}
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-[var(--border-subtle)] flex-1">
+                    {overviewEvents.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+                        {t('events.empty')}
+                      </div>
+                    ) : (
+                      overviewEvents.map((ev) => {
+                        const isWarn = ev.event_type === 'Warning';
+                        return (
+                          <div key={ev.id} className="px-3 py-2 text-xs hover:bg-white/[0.02]">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                {isWarn ? (
+                                  <AlertTriangle className="h-3 w-3 shrink-0 text-amber-400" />
+                                ) : (
+                                  <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
+                                )}
+                                <span className="font-mono text-[11px] font-medium text-[var(--text-primary)] truncate">
+                                  {ev.reason}
+                                </span>
+                                <span className="text-[11px] text-[var(--text-muted)] truncate">
+                                  {ev.involved_object}
+                                </span>
+                              </div>
+                              <span className="shrink-0 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                                {formatTimestamp(ev.timestamp * 1000)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+                              <span className="font-mono text-[var(--text-muted)]">[{ev.node}]</span>{' '}
+                              {ev.message}
+                            </p>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'topology' && (
+            <TopologyView
               nodes={nodes}
               theme={theme}
               t={t}
-              onSelectNodePods={handleInspectNodePods}
+              onInspectNodePods={handleInspectNodePods}
             />
+          )}
 
+          {activeTab === 'nodes' && (
+            <div className="space-y-3">
+              <MetricsChart history={metricsHistory} nodes={nodes} t={t} />
+              <NodeGrid
+                nodes={nodes}
+                theme={theme}
+                t={t}
+                onSelectNodePods={handleInspectNodePods}
+              />
+            </div>
+          )}
+
+          {activeTab === 'pods' && (
             <PodTable
               pods={pods}
               nodes={nodes}
@@ -320,57 +671,21 @@ export default function App() {
               onOpenRegister={() => setRegisterOpen(true)}
               onDeleteWorkload={(pod) => setConfirmDeletePod(pod)}
             />
-          </>
-        )}
+          )}
 
-        {activeTab === 'topology' && (
-          <TopologyView
-            nodes={nodes}
-            theme={theme}
-            t={t}
-            onInspectNodePods={handleInspectNodePods}
-          />
-        )}
-
-        {activeTab === 'nodes' && (
-          <div className="space-y-6">
-            <MetricsChart history={metricsHistory} nodes={nodes} t={t} />
-            <NodeGrid
-              nodes={nodes}
-              theme={theme}
+          {activeTab === 'gateway' && (
+            <GatewayView
+              gateway={gateway}
+              busyKey={gatewayBusyKey}
               t={t}
-              onSelectNodePods={handleInspectNodePods}
+              onRenewCert={handleRenewCert}
+              onHardenSecurity={handleHardenSecurity}
             />
-          </div>
-        )}
+          )}
 
-        {activeTab === 'pods' && (
-          <PodTable
-            pods={pods}
-            nodes={nodes}
-            nodeFilter={nodeFilter}
-            onChangeNodeFilter={setNodeFilter}
-            actionBusyKey={actionBusyKey}
-            t={t}
-            onPodAction={handlePodActionRequest}
-            onOpenLogs={(pod) => setLogTarget(pod)}
-            onOpenRegister={() => setRegisterOpen(true)}
-            onDeleteWorkload={(pod) => setConfirmDeletePod(pod)}
-          />
-        )}
-
-        {activeTab === 'gateway' && (
-          <GatewayView
-            gateway={gateway}
-            busyKey={gatewayBusyKey}
-            t={t}
-            onRenewCert={handleRenewCert}
-            onHardenSecurity={handleHardenSecurity}
-          />
-        )}
-
-        {activeTab === 'events' && <EventsView events={events} nodes={nodes} t={t} />}
-      </main>
+          {activeTab === 'events' && <EventsView events={events} nodes={nodes} t={t} />}
+        </main>
+      </div>
 
       <RegisterWorkloadModal
         open={registerOpen}

@@ -25,36 +25,32 @@ export function GatewayView({
   const hardenedCount = security.filter((s) => s.hardened).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Top Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="themed-card rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {t('gateway.ingresses')}
-            </span>
-            <Globe className="h-4 w-4 text-[var(--accent-primary)]" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="ops-panel ops-panel-hover p-3">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
+            <span>{t('gateway.ingresses')}</span>
+            <Globe className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
+          <div className="mt-1.5 text-xl font-semibold tabular-nums text-[var(--text-primary)]">
             {ingresses.length}
           </div>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
             Nginx Virtual Hosts
           </p>
         </div>
 
-        <div className="themed-card rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {t('gateway.certs')}
-            </span>
-            <Lock className="h-4 w-4 text-emerald-400" />
+        <div className="ops-panel ops-panel-hover p-3">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
+            <span>{t('gateway.certs')}</span>
+            <Lock className="h-3.5 w-3.5 text-emerald-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
+          <div className="mt-1.5 text-xl font-semibold tabular-nums text-[var(--text-primary)]">
             {certs.length}
           </div>
           <p
-            className={`mt-1 text-xs ${
+            className={`mt-1 text-[11px] ${
               expiringSoon > 0 ? 'text-amber-400' : 'text-emerald-400'
             }`}
           >
@@ -64,58 +60,58 @@ export function GatewayView({
           </p>
         </div>
 
-        <div className="themed-card rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {t('gateway.hardenedNodes')}
-            </span>
-            <ShieldCheck className="h-4 w-4 text-sky-400" />
+        <div className="ops-panel ops-panel-hover p-3">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
+            <span>{t('gateway.hardenedNodes')}</span>
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
+          <div className="mt-1.5 text-xl font-semibold tabular-nums text-[var(--text-primary)]">
             {hardenedCount} / {security.length}
           </div>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
             {t('gateway.ddosBaseline')}
           </p>
         </div>
       </div>
 
       {/* Ingress Routes Table */}
-      <section className="themed-card overflow-hidden rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
-          <Globe className="h-4 w-4 text-[var(--accent-primary)]" />
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('gateway.ingressTitle')}
-          </h2>
+      <section className="ops-panel overflow-hidden">
+        <div className="ops-panel-header">
+          <div className="flex items-center gap-2">
+            <Globe className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+              {t('gateway.ingressTitle')}
+            </h2>
+          </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)]">
+          <table className="ops-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colNode')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colDomains')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colPorts')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colTarget')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colConfig')}</th>
+                <th>{t('gateway.colNode')}</th>
+                <th>{t('gateway.colDomains')}</th>
+                <th>{t('gateway.colPorts')}</th>
+                <th>{t('gateway.colTarget')}</th>
+                <th>{t('gateway.colConfig')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody>
               {ingresses.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-[var(--text-muted)]">
+                  <td colSpan={5} className="py-6 text-center text-[var(--text-muted)]">
                     {t('gateway.noIngress')}
                   </td>
                 </tr>
               ) : (
                 ingresses.map((route, idx) => (
-                  <tr key={`${route.node}-${route.config_file}-${idx}`} className="hover:bg-[var(--bg-input)]/50">
-                    <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">{route.node}</td>
-                    <td className="px-4 py-2.5">
+                  <tr key={`${route.node}-${route.config_file}-${idx}`}>
+                    <td className="font-mono text-[var(--text-primary)]">{route.node}</td>
+                    <td>
                       <div className="flex flex-wrap gap-1">
                         {route.server_names.map((sn) => (
                           <span
                             key={sn}
-                            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]"
                           >
                             {route.https && <Lock className="h-2.5 w-2.5 text-emerald-400" />}
                             {sn}
@@ -123,13 +119,13 @@ export function GatewayView({
                         ))}
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                    <td className="font-mono text-[var(--text-secondary)]">
                       {route.listen_ports.join(', ')}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                    <td className="font-mono text-[var(--text-secondary)]">
                       {route.target}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[var(--text-muted)]">
+                    <td className="font-mono text-[var(--text-muted)]">
                       {route.config_file}
                     </td>
                   </tr>
@@ -141,30 +137,32 @@ export function GatewayView({
       </section>
 
       {/* TLS Certificates Table */}
-      <section className="themed-card overflow-hidden rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
-          <Lock className="h-4 w-4 text-emerald-400" />
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('gateway.certsTitle')}
-          </h2>
+      <section className="ops-panel overflow-hidden">
+        <div className="ops-panel-header">
+          <div className="flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 text-emerald-400" />
+            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+              {t('gateway.certsTitle')}
+            </h2>
+          </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)]">
+          <table className="ops-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colNode')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colSan')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colIssuer')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colExpiry')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colDaysLeft')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colAutoRenew')}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t('gateway.colAction')}</th>
+                <th>{t('gateway.colNode')}</th>
+                <th>{t('gateway.colSan')}</th>
+                <th>{t('gateway.colIssuer')}</th>
+                <th>{t('gateway.colExpiry')}</th>
+                <th>{t('gateway.colDaysLeft')}</th>
+                <th>{t('gateway.colAutoRenew')}</th>
+                <th className="text-right">{t('gateway.colAction')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody>
               {certs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-[var(--text-muted)]">
+                  <td colSpan={7} className="py-6 text-center text-[var(--text-muted)]">
                     {t('gateway.noCerts')}
                   </td>
                 </tr>
@@ -178,21 +176,21 @@ export function GatewayView({
                         ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
                         : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
                   return (
-                    <tr key={`${cert.node}-${cert.path}`} className="hover:bg-[var(--bg-input)]/50">
-                      <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">{cert.node}</td>
-                      <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">{cert.san}</td>
-                      <td className="px-4 py-2.5 text-[var(--text-secondary)]">{cert.issuer}</td>
-                      <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                    <tr key={`${cert.node}-${cert.path}`}>
+                      <td className="font-mono text-[var(--text-primary)]">{cert.node}</td>
+                      <td className="font-mono text-[var(--text-primary)]">{cert.san}</td>
+                      <td className="text-[var(--text-secondary)]">{cert.issuer}</td>
+                      <td className="font-mono text-[var(--text-secondary)]">
                         {cert.not_after}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[11px] ${badgeClass}`}>
+                      <td>
+                        <span className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[10px] ${badgeClass}`}>
                           {cert.days_left}d
                         </span>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td>
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex rounded px-1.5 py-0.5 text-[10px] ${
                             cert.auto_renew
                               ? 'bg-emerald-500/15 text-emerald-300'
                               : 'bg-zinc-500/20 text-zinc-400'
@@ -201,12 +199,12 @@ export function GatewayView({
                           {cert.auto_renew ? t('gateway.renewEnabled') : t('gateway.renewDisabled')}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="text-right">
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => onRenewCert(cert.node)}
-                          className="themed-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                          className="themed-btn-ghost inline-flex h-6 items-center gap-1 px-2 text-[11px] font-medium disabled:opacity-50"
                         >
                           <RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} />
                           {t('gateway.renewBtn')}
@@ -222,31 +220,33 @@ export function GatewayView({
       </section>
 
       {/* Node Security & Anti-DDoS Table */}
-      <section className="themed-card overflow-hidden rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
-          <Shield className="h-4 w-4 text-sky-400" />
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('gateway.secTitle')}
-          </h2>
+      <section className="ops-panel overflow-hidden">
+        <div className="ops-panel-header">
+          <div className="flex items-center gap-2">
+            <Shield className="h-3.5 w-3.5 text-sky-400" />
+            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+              {t('gateway.secTitle')}
+            </h2>
+          </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)]">
+          <table className="ops-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colNode')}</th>
-                <th className="px-4 py-2.5 font-medium">SYN Cookies</th>
-                <th className="px-4 py-2.5 font-medium">SYN Backlog</th>
-                <th className="px-4 py-2.5 font-medium">RP Filter</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colFirewall')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colRateLimit')}</th>
-                <th className="px-4 py-2.5 font-medium">{t('gateway.colPosture')}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t('gateway.colAction')}</th>
+                <th>{t('gateway.colNode')}</th>
+                <th>SYN Cookies</th>
+                <th>SYN Backlog</th>
+                <th>RP Filter</th>
+                <th>{t('gateway.colFirewall')}</th>
+                <th>{t('gateway.colRateLimit')}</th>
+                <th>{t('gateway.colPosture')}</th>
+                <th className="text-right">{t('gateway.colAction')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody>
               {security.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-[var(--text-muted)]">
+                  <td colSpan={8} className="py-6 text-center text-[var(--text-muted)]">
                     {t('gateway.noSecurity')}
                   </td>
                 </tr>
@@ -254,24 +254,24 @@ export function GatewayView({
                 security.map((sec) => {
                   const busy = busyKey === `sec:${sec.node}`;
                   return (
-                    <tr key={sec.node} className="hover:bg-[var(--bg-input)]/50">
-                      <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">{sec.node}</td>
-                      <td className="px-4 py-2.5 font-mono">
+                    <tr key={sec.node}>
+                      <td className="font-mono text-[var(--text-primary)]">{sec.node}</td>
+                      <td className="font-mono">
                         {sec.tcp_syncookies ? (
                           <span className="text-emerald-400">ON (1)</span>
                         ) : (
                           <span className="text-rose-400">OFF (0)</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                      <td className="font-mono text-[var(--text-secondary)]">
                         {sec.tcp_max_syn_backlog}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                      <td className="font-mono text-[var(--text-secondary)]">
                         {sec.rp_filter}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td>
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex rounded px-1.5 py-0.5 text-[10px] ${
                             sec.firewall_active
                               ? 'bg-emerald-500/15 text-emerald-300'
                               : 'bg-amber-500/15 text-amber-300'
@@ -280,9 +280,9 @@ export function GatewayView({
                           {sec.firewall_active ? t('gateway.active') : t('gateway.inactive')}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td>
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex rounded px-1.5 py-0.5 text-[10px] ${
                             sec.nginx_rate_limit
                               ? 'bg-emerald-500/15 text-emerald-300'
                               : 'bg-zinc-500/20 text-zinc-400'
@@ -291,25 +291,25 @@ export function GatewayView({
                           {sec.nginx_rate_limit ? t('gateway.active') : t('gateway.inactive')}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td>
                         {sec.hardened ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
                             <ShieldCheck className="h-3 w-3" />
                             {t('gateway.hardened')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300">
+                          <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
                             <ShieldAlert className="h-3 w-3" />
                             {t('gateway.unhardened')}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="text-right">
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => onHardenSecurity(sec.node)}
-                          className="themed-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                          className="themed-btn-ghost inline-flex h-6 items-center gap-1 px-2 text-[11px] font-medium disabled:opacity-50"
                         >
                           <Shield className="h-3 w-3" />
                           {t('gateway.hardenBtn')}

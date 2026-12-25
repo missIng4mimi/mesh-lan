@@ -33,25 +33,25 @@ export function EventsView({ events, nodes, t }: EventsViewProps) {
   }, [events, typeFilter, nodeFilter, searchText]);
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <Bell className="h-4 w-4 text-[var(--accent-primary)]" />
+    <section className="ops-panel overflow-hidden">
+      <div className="ops-panel-header flex-wrap gap-2">
+        <h2 className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+          <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           {t('events.title')}
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-normal tabular-nums text-[var(--text-muted)]">
+          <span className="rounded bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px] font-normal tabular-nums text-[var(--text-muted)]">
             {filtered.length}
           </span>
         </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <Search className="pointer-events-none absolute left-2 top-1.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder={t('events.searchPlaceholder')}
-              className="themed-input rounded-lg py-1.5 pl-8 pr-3 text-xs placeholder:text-[var(--text-muted)]"
+              className="themed-input h-7 py-1 pl-7 pr-2.5 text-xs placeholder:text-[var(--text-muted)]"
             />
           </div>
 
@@ -59,7 +59,7 @@ export function EventsView({ events, nodes, t }: EventsViewProps) {
             value={nodeFilter}
             onChange={(e) => setNodeFilter(e.target.value)}
             aria-label="Filter events by node"
-            className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+            className="themed-input h-7 px-2 text-xs text-[var(--text-secondary)]"
           >
             <option value="all">{t('common.allNodes')}</option>
             {nodes.map((n) => (
@@ -73,7 +73,7 @@ export function EventsView({ events, nodes, t }: EventsViewProps) {
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as 'all' | 'Normal' | 'Warning')}
             aria-label="Filter events by level"
-            className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+            className="themed-input h-7 px-2 text-xs text-[var(--text-secondary)]"
           >
             <option value="all">{t('events.allTypes')}</option>
             <option value="Normal">Normal</option>
@@ -82,22 +82,22 @@ export function EventsView({ events, nodes, t }: EventsViewProps) {
         </div>
       </div>
 
-      <div className="glass-card overflow-x-auto rounded-2xl">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)]">
+      <div className="overflow-x-auto">
+        <table className="ops-table">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-medium">{t('events.colTime')}</th>
-              <th className="px-4 py-3 font-medium">{t('events.colType')}</th>
-              <th className="px-4 py-3 font-medium">{t('events.colReason')}</th>
-              <th className="px-4 py-3 font-medium">{t('events.colObject')}</th>
-              <th className="px-4 py-3 font-medium">{t('events.colNode')}</th>
-              <th className="px-4 py-3 font-medium">{t('events.colMessage')}</th>
+              <th>{t('events.colTime')}</th>
+              <th>{t('events.colType')}</th>
+              <th>{t('events.colReason')}</th>
+              <th>{t('events.colObject')}</th>
+              <th>{t('events.colNode')}</th>
+              <th>{t('events.colMessage')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border-subtle)]">
+          <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-[var(--text-muted)]">
+                <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
                   {t('events.empty')}
                 </td>
               </tr>
@@ -105,28 +105,28 @@ export function EventsView({ events, nodes, t }: EventsViewProps) {
               filtered.map((ev) => {
                 const isWarn = ev.event_type === 'Warning';
                 return (
-                  <tr key={ev.id} className="transition hover:bg-white/[0.03]">
-                    <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+                  <tr key={ev.id}>
+                    <td className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] whitespace-nowrap">
                       {formatTimestamp(ev.timestamp * 1000)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${
                           isWarn
                             ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
                             : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
                         }`}
                       >
                         {isWarn ? (
-                          <AlertTriangle className="h-3 w-3" />
+                          <AlertTriangle className="h-2.5 w-2.5" />
                         ) : (
-                          <CheckCircle2 className="h-3 w-3" />
+                          <CheckCircle2 className="h-2.5 w-2.5" />
                         )}
                         {ev.event_type}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[var(--text-primary)]">{ev.reason}</td>
-                    <td className="px-4 py-3">
+                    <td className="font-mono text-[var(--text-primary)]">{ev.reason}</td>
+                    <td>
                       <span className="font-medium text-[var(--text-primary)]">{ev.involved_object}</span>
                       {ev.namespace !== '-' && (
                         <span className="ml-1.5 text-[11px] text-[var(--text-muted)]">
@@ -134,8 +134,8 @@ export function EventsView({ events, nodes, t }: EventsViewProps) {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[var(--text-secondary)]">{ev.node}</td>
-                    <td className="px-4 py-3 text-[var(--text-secondary)]">{ev.message}</td>
+                    <td className="font-mono text-[var(--text-secondary)]">{ev.node}</td>
+                    <td className="text-[var(--text-secondary)]">{ev.message}</td>
                   </tr>
                 );
               })

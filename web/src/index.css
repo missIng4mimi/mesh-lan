@@ -5,45 +5,40 @@
 :root,
 html[data-theme='aurora'] {
   color-scheme: dark;
-  --bg-canvas: #070b14;
-  --bg-surface: rgba(13, 21, 38, 0.78);
-  --bg-surface-solid: #0d1526;
-  --bg-surface-elevated: rgba(20, 32, 56, 0.9);
-  --bg-input: rgba(6, 11, 22, 0.84);
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(56, 189, 248, 0.36);
+  --bg-canvas: #0b0f17;
+  --bg-surface: #111827;
+  --bg-surface-solid: #111827;
+  --bg-surface-elevated: #172033;
+  --bg-header: #0e1420;
+  --bg-input: #090d14;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
   --accent-primary: #38bdf8;
   --accent-strong: #0284c7;
-  --accent-soft: rgba(56, 189, 248, 0.13);
-  --accent-border: rgba(56, 189, 248, 0.32);
-  --card-shadow: 0 10px 30px -12px rgba(2, 6, 23, 0.65);
-  --ambient-glow:
-    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(14, 165, 233, 0.15), transparent 60%),
-    radial-gradient(ellipse 65% 45% at 88% 5%, rgba(99, 102, 241, 0.11), transparent 55%);
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --accent-border: rgba(56, 189, 248, 0.35);
 }
 
 html[data-theme='obsidian'] {
   color-scheme: dark;
   --bg-canvas: #09090b;
-  --bg-surface: rgba(24, 24, 27, 0.82);
-  --bg-surface-solid: #18181b;
-  --bg-surface-elevated: rgba(39, 39, 42, 0.92);
-  --bg-input: rgba(9, 9, 11, 0.88);
-  --border-subtle: rgba(161, 161, 170, 0.14);
-  --border-strong: rgba(129, 140, 248, 0.35);
+  --bg-surface: #111114;
+  --bg-surface-solid: #111114;
+  --bg-surface-elevated: #1a1a1f;
+  --bg-header: #0d0d10;
+  --bg-input: #08080a;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
   --text-primary: #f4f4f5;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
   --accent-primary: #818cf8;
   --accent-strong: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.14);
-  --accent-border: rgba(129, 140, 248, 0.32);
-  --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
-  --ambient-glow:
-    radial-gradient(ellipse 75% 45% at 50% -15%, rgba(99, 102, 241, 0.13), transparent 60%);
+  --accent-soft: rgba(129, 140, 248, 0.12);
+  --accent-border: rgba(129, 140, 248, 0.35);
 }
 
 html,
@@ -51,12 +46,8 @@ body {
   min-height: 100%;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  transition: background-color 0.25s ease, color 0.2s ease;
-}
-
-body {
-  background-image: var(--ambient-glow);
-  background-attachment: fixed;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 @layer components {
@@ -64,23 +55,77 @@ body {
     font-variant-numeric: tabular-nums;
   }
 
-  .glass-card {
-    background: var(--bg-surface);
+  .ops-panel,
+  .glass-card,
+  .themed-card {
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    box-shadow: var(--card-shadow), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    border-radius: 0.375rem;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
   }
 
-  .glass-card-hover:hover {
+  .glass-card-hover:hover,
+  .ops-panel-hover:hover {
     border-color: var(--border-strong);
-    box-shadow: 0 14px 34px -14px rgba(2, 6, 23, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  }
+
+  .ops-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--bg-header);
+  }
+
+  .ops-table {
+    width: 100%;
+    text-align: left;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .ops-table thead {
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--bg-header);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .ops-table th {
+    padding: 0.5rem 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .ops-table td {
+    padding: 0.4375rem 0.75rem;
+  }
+
+  .ops-table tbody {
+    border-color: var(--border-subtle);
+  }
+
+  .ops-table tbody tr {
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .ops-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .ops-table tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.025);
   }
 
   .themed-input {
-    background: var(--bg-input);
+    background-color: var(--bg-input);
     border: 1px solid var(--border-subtle);
+    border-radius: 0.375rem;
     color: var(--text-primary);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
@@ -88,22 +133,24 @@ body {
   .themed-input:focus {
     outline: none;
     border-color: var(--accent-primary);
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent-primary);
   }
 
   .themed-btn-primary {
-    background: var(--accent-strong);
+    background-color: var(--accent-strong);
     color: #ffffff;
+    border-radius: 0.375rem;
     transition: filter 0.15s ease, opacity 0.15s ease;
   }
 
   .themed-btn-primary:hover:not(:disabled) {
-    filter: brightness(1.12);
+    filter: brightness(1.1);
   }
 
   .themed-btn-ghost {
-    background: var(--bg-surface);
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
+    border-radius: 0.375rem;
     color: var(--text-secondary);
     transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
   }
@@ -111,14 +158,14 @@ body {
   .themed-btn-ghost:hover:not(:disabled) {
     border-color: var(--border-strong);
     color: var(--text-primary);
-    background: var(--bg-surface-elevated);
+    background-color: var(--bg-surface-elevated);
   }
 }
 
-/* Subtle custom scrollbars */
+/* Compact custom scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -126,10 +173,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
-  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.38);
+  background: rgba(148, 163, 184, 0.35);
 }
