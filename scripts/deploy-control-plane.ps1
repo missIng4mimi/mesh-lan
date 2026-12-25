@@ -142,7 +142,7 @@ $NodeDefs = @(
             @{
                 name = "nginx"; unit = "nginx.service"; namespace = "web"; kind = "gateway"
                 labels = @{ app = "nginx"; tier = "ingress"; role = "redirect" }
-                probe = @{ kind = "tcp"; target = "127.0.0.1:443"; interval_sec = 15; timeout_ms = 2000 }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:80"; interval_sec = 15; timeout_ms = 2000 }
                 restart_policy = "Always"
             },
             @{
@@ -264,4 +264,4 @@ ssh -o BatchMode=yes $ServerHost "echo '$verifyB64' | base64 -d | python3"
 if ($LASTEXITCODE -ne 0) { throw "控制面接口校验失败" }
 
 Write-Progress -Activity "部署 mesh-control-plane" -Completed
-Write-Host "==> 全部部署与实测校验完成！访问地址: http://101.132.123.15:$ServerPort" -ForegroundColor Green
+Write-Host "==> 全部部署与实测校验完成！统一域名入口: https://mesh.packhub.bond (备用直连: http://101.132.123.15:$ServerPort)" -ForegroundColor Green
