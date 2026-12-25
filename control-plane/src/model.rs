@@ -221,3 +221,59 @@ pub struct WorkloadActionResponse {
     pub name: String,
     pub message: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngressRoute {
+    pub node: String,
+    pub server_names: Vec<String>,
+    pub listen_ports: Vec<String>,
+    pub target: String,
+    pub https: bool,
+    pub config_file: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TlsCertInfo {
+    pub node: String,
+    pub path: String,
+    pub san: String,
+    pub issuer: String,
+    pub not_after: String,
+    pub days_left: i64,
+    pub auto_renew: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SecurityPosture {
+    pub node: String,
+    pub tcp_syncookies: bool,
+    pub tcp_max_syn_backlog: u64,
+    pub rp_filter: u32,
+    pub firewall_active: bool,
+    pub nginx_rate_limit: bool,
+    pub hardened: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NodeGatewayStatus {
+    pub node: String,
+    pub ingresses: Vec<IngressRoute>,
+    pub certs: Vec<TlsCertInfo>,
+    pub security: SecurityPosture,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClusterGatewayResponse {
+    pub generated_at: u64,
+    pub ingresses: Vec<IngressRoute>,
+    pub certs: Vec<TlsCertInfo>,
+    pub security: Vec<SecurityPosture>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GatewayActionResponse {
+    pub ok: bool,
+    pub node: String,
+    pub action: String,
+    pub message: String,
+}

@@ -3,22 +3,27 @@ import { Share2 } from 'lucide-react';
 import {
   clearAuth,
   ClusterEvent,
+  ClusterGatewayResponse,
   ClusterOverview,
   deleteWorkload,
   getEvents,
+  getGateway,
   getMetricsHistory,
   getOverview,
   getSavedToken,
   getSavedUser,
+  hardenNodeSecurity,
   login,
   MetricsHistoryResponse,
   podAction,
   PodInfo,
   registerWorkload,
+  renewNodeCert,
   ServiceWorkloadSpec,
 } from './api';
 import { ConfirmModal } from './components/ConfirmModal';
 import { EventsView } from './components/EventsView';
+import { GatewayView } from './components/GatewayView';
 import { LogDrawer } from './components/LogDrawer';
 import { LoginView } from './components/LoginView';
 import { MetricsChart } from './components/MetricsChart';
@@ -46,6 +51,8 @@ export default function App() {
   const [overview, setOverview] = useState<ClusterOverview | null>(null);
   const [events, setEvents] = useState<ClusterEvent[]>([]);
   const [metricsHistory, setMetricsHistory] = useState<MetricsHistoryResponse | null>(null);
+  const [gateway, setGateway] = useState<ClusterGatewayResponse | null>(null);
+  const [gatewayBusyKey, setGatewayBusyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(0);
@@ -80,14 +87,16 @@ export default function App() {
     if (!token) return;
     setLoading(true);
     try {
-      const [ov, evs, hist] = await Promise.all([
+      const [ov, evs, hist, gw] = await Promise.all([
         getOverview(),
         getEvents().catch(() => [] as ClusterEvent[]),
         getMetricsHistory().catch(() => null),
+        getGateway().catch(() => null),
       ]);
       setOverview(ov);
       setEvents(evs);
       if (hist) setMetricsHistory(hist);
+      if (gw) setGateway(gw);
       setErrorMsg(null);
       setLastUpdatedAt(Date.now());
     } catch (err) {
@@ -132,6 +141,38 @@ export default function App() {
     setToken(null);
     setOverview(null);
     setLogTarget(null);
+  };
+
+  const handleRenewCert = async (node: string) => {
+    setGatewayBusyKey(`cert:${node}`);
+    try {
+      await renewNodeCert(node);
+      pushToast(t('toast.certRenewed', { node }), 'success');
+      await loadData();
+    } catch (err) {
+      pushToast(
+        t('toast.actionFailed', { err: err instanceof Error ? err.message : String(err) }),
+        'error'
+      );
+    } finally {
+      setGatewayBusyKey(null);
+    }
+  };
+
+  const handleHardenSecurity = async (node: string) => {
+    setGatewayBusyKey(`sec:${node}`);
+    try {
+      await hardenNodeSecurity(node);
+      pushToast(t('toast.secHardened', { node }), 'success');
+      await loadData();
+    } catch (err) {
+      pushToast(
+        t('toast.actionFailed', { err: err instanceof Error ? err.message : String(err) }),
+        'error'
+      );
+    } finally {
+      setGatewayBusyKey(null);
+    }
   };
 
   const executePodAction = async (pod: PodInfo, action: 'start' | 'stop' | 'restart') => {
@@ -315,6 +356,16 @@ export default function App() {
             onOpenLogs={(pod) => setLogTarget(pod)}
             onOpenRegister={() => setRegisterOpen(true)}
             onDeleteWorkload={(pod) => setConfirmDeletePod(pod)}
+          />
+        )}
+
+        {activeTab === 'gateway' && (
+          <GatewayView
+            gateway={gateway}
+            busyKey={gatewayBusyKey}
+            t={t}
+            onRenewCert={handleRenewCert}
+            onHardenSecurity={handleHardenSecurity}
           />
         )}
 

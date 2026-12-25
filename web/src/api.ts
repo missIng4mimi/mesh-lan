@@ -225,3 +225,63 @@ export function getMetricsHistory(): Promise<MetricsHistoryResponse> {
 export function getNamespaces(): Promise<NamespaceSummary[]> {
   return apiFetch<NamespaceSummary[]>('/api/v1/namespaces');
 }
+
+export interface IngressRoute {
+  node: string;
+  server_names: string[];
+  listen_ports: string[];
+  target: string;
+  https: boolean;
+  config_file: string;
+}
+
+export interface TlsCertInfo {
+  node: string;
+  path: string;
+  san: string;
+  issuer: string;
+  not_after: string;
+  days_left: number;
+  auto_renew: boolean;
+}
+
+export interface SecurityPosture {
+  node: string;
+  tcp_syncookies: boolean;
+  tcp_max_syn_backlog: number;
+  rp_filter: number;
+  firewall_active: boolean;
+  nginx_rate_limit: boolean;
+  hardened: boolean;
+}
+
+export interface ClusterGatewayResponse {
+  generated_at: number;
+  ingresses: IngressRoute[];
+  certs: TlsCertInfo[];
+  security: SecurityPosture[];
+}
+
+export interface GatewayActionResponse {
+  ok: boolean;
+  node: string;
+  action: string;
+  message: string;
+}
+
+export function getGateway(): Promise<ClusterGatewayResponse> {
+  return apiFetch<ClusterGatewayResponse>('/api/cluster/gateway');
+}
+
+export function renewNodeCert(node: string): Promise<GatewayActionResponse> {
+  return apiFetch<GatewayActionResponse>(`/api/nodes/${encodeURIComponent(node)}/cert/renew`, {
+    method: 'POST',
+  });
+}
+
+export function hardenNodeSecurity(node: string): Promise<GatewayActionResponse> {
+  return apiFetch<GatewayActionResponse>(
+    `/api/nodes/${encodeURIComponent(node)}/security/harden`,
+    { method: 'POST' }
+  );
+}

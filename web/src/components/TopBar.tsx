@@ -8,13 +8,14 @@ import {
   RefreshCw,
   Server,
   Share2,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { TFunction, TranslationKey } from '../i18n';
 import { ThemeMode } from '../theme';
 import { formatTimestamp } from '../utils/format';
 
-export type ActiveTab = 'overview' | 'topology' | 'nodes' | 'pods' | 'events';
+export type ActiveTab = 'overview' | 'topology' | 'nodes' | 'pods' | 'gateway' | 'events';
 export type RefreshIntervalSec = 5 | 15 | 0;
 
 interface TopBarProps {
@@ -38,6 +39,7 @@ const TABS: { id: ActiveTab; labelKey: TranslationKey; icon: typeof LayoutDashbo
   { id: 'topology', labelKey: 'tab.topology', icon: Share2 },
   { id: 'nodes', labelKey: 'tab.nodes', icon: Server },
   { id: 'pods', labelKey: 'tab.pods', icon: Box },
+  { id: 'gateway', labelKey: 'tab.gateway', icon: ShieldCheck },
   { id: 'events', labelKey: 'tab.events', icon: Bell },
 ];
 

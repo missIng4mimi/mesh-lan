@@ -1,8 +1,8 @@
 use crate::auth::{sign_token, verify_token};
 use crate::model::{
-    ClusterEvent, ClusterOverview, LogsResponse, MetricsHistoryResponse, NamespaceSummary,
-    NodeInfo, NodeMetricPoint, NodeTarget, PodActionResponse, PodInfo, ServerConfig, ServiceSpec,
-    WorkloadActionResponse,
+    ClusterEvent, ClusterGatewayResponse, ClusterOverview, GatewayActionResponse, LogsResponse,
+    MetricsHistoryResponse, NamespaceSummary, NodeGatewayStatus, NodeInfo, NodeMetricPoint,
+    NodeTarget, PodActionResponse, PodInfo, ServerConfig, ServiceSpec, WorkloadActionResponse,
 };
 use axum::{
     async_trait,
@@ -130,6 +130,9 @@ pub async fn run_server(cfg: ServerConfig) -> Result<(), Box<dyn std::error::Err
         .route("/api/v1/nodes/:node/workloads/:name", delete(handle_delete_workload))
         .route("/api/v1/events", get(handle_events))
         .route("/api/v1/metrics/history", get(handle_metrics_history))
+        .route("/api/cluster/gateway", get(handle_cluster_gateway))
+        .route("/api/nodes/:node/cert/renew", post(handle_node_cert_renew))
+        .route("/api/nodes/:node/security/harden", post(handle_node_security_harden))
         .fallback_service(spa_service)
         .layer(CorsLayer::permissive())
         .with_state(state);
@@ -574,4 +577,117 @@ async fn handle_metrics_history(
         .map(|(k, v)| (k.clone(), v.iter().cloned().collect()))
         .collect();
     Json(MetricsHistoryResponse { nodes })
+}
+
+async fn handle_cluster_gateway(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+) -> Json<ClusterGatewayResponse> {
+    let mut handles = Vec::with_capacity(state.cfg.nodes.len());
+    for target in state.cfg.nodes.iter().cloned() {
+        let http = state.http.clone();
+        handles.push(tokio::spawn(async move {
+            let base = target.agent_url.trim_end_matches('/');
+            match http
+                .get(format!("{base}/agent/gateway"))
+                .header("X-Agent-Token", &target.agent_token)
+                .send()
+                .await
+            {
+                Ok(resp) if resp.status().is_success() => resp.json::<NodeGatewayStatus>().await.ok(),
+                _ => None,
+            }
+        }));
+    }
+
+    let mut ingresses = Vec::new();
+    let mut certs = Vec::new();
+    let mut security = Vec::new();
+
+    for h in handles {
+        if let Ok(Some(mut st)) = h.await {
+            ingresses.append(&mut st.ingresses);
+            certs.append(&mut st.certs);
+            security.push(st.security);
+        }
+    }
+
+    Json(ClusterGatewayResponse {
+        generated_at: now_secs(),
+        ingresses,
+        certs,
+        security,
+    })
+}
+
+async fn forward_node_gateway_action(
+    state: &ServerState,
+    node: String,
+    agent_path: &str,
+    reason: &str,
+) -> Result<Json<GatewayActionResponse>, (StatusCode, String)> {
+    let target = state
+        .cfg
+        .nodes
+        .iter()
+        .find(|n| n.name == node)
+        .cloned()
+        .ok_or_else(|| (StatusCode::NOT_FOUND, format!("unknown node: {node}")))?;
+
+    let base = target.agent_url.trim_end_matches('/');
+    let resp = state
+        .http
+        .post(format!("{base}{agent_path}"))
+        .header("X-Agent-Token", &target.agent_token)
+        .send()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("agent unreachable: {e}")))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err((
+            StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
+            text,
+        ));
+    }
+
+    let body = resp
+        .json::<GatewayActionResponse>()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("invalid agent response: {e}")))?;
+
+    let ts = now_secs();
+    push_server_event(
+        &state.server_events,
+        ClusterEvent {
+            id: format!("srv-{reason}-{node}-{ts}"),
+            timestamp: ts,
+            node,
+            namespace: "web".to_string(),
+            involved_object: body.action.clone(),
+            event_type: "Normal".to_string(),
+            reason: reason.to_string(),
+            message: body.message.clone(),
+        },
+    )
+    .await;
+
+    Ok(Json(body))
+}
+
+async fn handle_node_cert_renew(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+    Path(node): Path<String>,
+) -> Result<Json<GatewayActionResponse>, (StatusCode, String)> {
+    forward_node_gateway_action(&state, node, "/agent/cert/renew", "CertRenewed").await
+}
+
+async fn handle_node_security_harden(
+    _user: AuthUser,
+    State(state): State<ServerState>,
+    Path(node): Path<String>,
+) -> Result<Json<GatewayActionResponse>, (StatusCode, String)> {
+    forward_node_gateway_action(&state, node, "/agent/security/harden", "SecurityHardened").await
 }

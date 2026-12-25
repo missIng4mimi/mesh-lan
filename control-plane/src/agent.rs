@@ -1,6 +1,7 @@
 use crate::model::{
-    AgentConfig, ClusterEvent, LogsResponse, MeshNodeStatus, NodeInfo, PodActionResponse, PodInfo,
-    ProbeSpec, ServiceSpec, WorkloadActionResponse,
+    AgentConfig, ClusterEvent, GatewayActionResponse, IngressRoute, LogsResponse, MeshNodeStatus,
+    NodeGatewayStatus, NodeInfo, PodActionResponse, PodInfo, ProbeSpec, SecurityPosture,
+    ServiceSpec, TlsCertInfo, WorkloadActionResponse,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -125,6 +126,9 @@ pub async fn run_agent(cfg: AgentConfig) -> Result<(), Box<dyn std::error::Error
         .route("/agent/workloads", post(handle_upsert_workload))
         .route("/agent/workloads/:name", delete(handle_delete_workload))
         .route("/agent/events", get(handle_events))
+        .route("/agent/gateway", get(handle_gateway))
+        .route("/agent/cert/renew", post(handle_cert_renew))
+        .route("/agent/security/harden", post(handle_security_harden))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
@@ -636,4 +640,406 @@ async fn inspect_service(
         restart_count: rt.restart_count,
         restart_policy: svc.restart_policy.clone(),
     }
+}
+
+async fn handle_gateway(
+    headers: HeaderMap,
+    State(state): State<AgentState>,
+) -> Result<Json<NodeGatewayStatus>, (StatusCode, String)> {
+    check_agent_auth(&headers, &state.cfg.agent_token)?;
+    let node = &state.cfg.node_name;
+    let (ingresses, cert_paths, nginx_rate_limit) = collect_nginx_ingresses(node).await;
+    let auto_renew = check_auto_renew().await;
+
+    let mut certs = Vec::with_capacity(cert_paths.len());
+    for path in cert_paths {
+        if let Some(c) = inspect_tls_cert(node, &path, auto_renew).await {
+            certs.push(c);
+        }
+    }
+
+    let security = collect_security_posture(node, nginx_rate_limit).await;
+    Ok(Json(NodeGatewayStatus {
+        node: node.clone(),
+        ingresses,
+        certs,
+        security,
+    }))
+}
+
+async fn collect_nginx_ingresses(node: &str) -> (Vec<IngressRoute>, Vec<String>, bool) {
+    let mut files = Vec::new();
+    for dir in ["/etc/nginx/sites-enabled", "/etc/nginx/conf.d"] {
+        if let Ok(mut rd) = tokio::fs::read_dir(dir).await {
+            while let Ok(Some(entry)) = rd.next_entry().await {
+                let p = entry.path();
+                if dir.ends_with("conf.d") && p.extension().and_then(|e| e.to_str()) != Some("conf") {
+                    continue;
+                }
+                if p.is_file() {
+                    files.push(p);
+                }
+            }
+        }
+    }
+    files.sort();
+
+    let mut ingresses = Vec::new();
+    let mut cert_paths = Vec::new();
+    let mut nginx_rate_limit = false;
+
+    for path in files {
+        let Ok(content) = tokio::fs::read_to_string(&path).await else {
+            continue;
+        };
+        if content.contains("limit_req ") || content.contains("limit_req_zone ") {
+            nginx_rate_limit = true;
+        }
+        let cfg_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("unknown")
+            .to_string();
+
+        // Parse server { ... } blocks by tracking brace depth
+        let mut in_server = false;
+        let mut depth: i32 = 0;
+        let mut block = String::new();
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('#') {
+                continue;
+            }
+            if !in_server && trimmed.starts_with("server") && trimmed.contains('{') {
+                in_server = true;
+                depth = trimmed.matches('{').count() as i32 - trimmed.matches('}').count() as i32;
+                block.clear();
+                block.push_str(trimmed);
+                block.push('\n');
+                if depth <= 0 {
+                    in_server = false;
+                }
+                continue;
+            }
+            if in_server {
+                depth += trimmed.matches('{').count() as i32;
+                depth -= trimmed.matches('}').count() as i32;
+                block.push_str(trimmed);
+                block.push('\n');
+                if depth <= 0 {
+                    in_server = false;
+                    parse_server_block(node, &cfg_name, &block, &mut ingresses, &mut cert_paths);
+                }
+            }
+        }
+    }
+
+    (ingresses, cert_paths, nginx_rate_limit)
+}
+
+fn parse_server_block(
+    node: &str,
+    cfg_name: &str,
+    block: &str,
+    ingresses: &mut Vec<IngressRoute>,
+    cert_paths: &mut Vec<String>,
+) {
+    let mut server_names = Vec::new();
+    let mut listen_ports = Vec::new();
+    let mut https = false;
+    let mut targets = Vec::new();
+
+    for line in block.lines() {
+        let t = line.trim().trim_end_matches(';').trim();
+        if let Some(rest) = t.strip_prefix("server_name ") {
+            for tok in rest.split_whitespace() {
+                if !tok.is_empty() && !server_names.contains(&tok.to_string()) {
+                    server_names.push(tok.to_string());
+                }
+            }
+        } else if let Some(rest) = t.strip_prefix("listen ") {
+            if rest.contains("ssl") || rest.contains("443") {
+                https = true;
+            }
+            if let Some(port_tok) = rest.split_whitespace().next() {
+                let port = port_tok.rsplit(':').next().unwrap_or(port_tok).to_string();
+                if !listen_ports.contains(&port) {
+                    listen_ports.push(port);
+                }
+            }
+        } else if let Some(rest) = t.strip_prefix("ssl_certificate ") {
+            let p = rest.trim().to_string();
+            if !p.is_empty() && !cert_paths.contains(&p) {
+                cert_paths.push(p);
+            }
+        } else if let Some(rest) = t.strip_prefix("proxy_pass ") {
+            let tgt = rest.trim().to_string();
+            if !targets.contains(&tgt) {
+                targets.push(tgt);
+            }
+        } else if let Some(rest) = t.strip_prefix("return 301 ") {
+            let tgt = format!("301 -> {}", rest.trim());
+            if !targets.contains(&tgt) {
+                targets.push(tgt);
+            }
+        } else if let Some(rest) = t.strip_prefix("root ") {
+            let tgt = format!("static: {}", rest.trim());
+            if !targets.contains(&tgt) {
+                targets.push(tgt);
+            }
+        }
+    }
+
+    if server_names.is_empty() {
+        return;
+    }
+    let target = if targets.is_empty() {
+        "-".to_string()
+    } else {
+        targets.into_iter().take(2).collect::<Vec<_>>().join(" | ")
+    };
+
+    ingresses.push(IngressRoute {
+        node: node.to_string(),
+        server_names,
+        listen_ports,
+        target,
+        https,
+        config_file: cfg_name.to_string(),
+    });
+}
+
+async fn check_auto_renew() -> bool {
+    if let Ok(out) = Command::new("systemctl")
+        .args(["is-active", "hsk-acme-renew.timer"])
+        .output()
+        .await
+    {
+        if String::from_utf8_lossy(&out.stdout).trim() == "active" {
+            return true;
+        }
+    }
+    if let Ok(out) = Command::new("crontab").arg("-l").output().await {
+        if String::from_utf8_lossy(&out.stdout).contains("acme.sh") {
+            return true;
+        }
+    }
+    false
+}
+
+async fn inspect_tls_cert(node: &str, path: &str, auto_renew: bool) -> Option<TlsCertInfo> {
+    let out = Command::new("openssl")
+        .args([
+            "x509",
+            "-in",
+            path,
+            "-noout",
+            "-issuer",
+            "-enddate",
+            "-ext",
+            "subjectAltName",
+        ])
+        .output()
+        .await
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut issuer = String::new();
+    let mut not_after = String::new();
+    let mut san = String::new();
+    let mut next_is_san = false;
+
+    for line in text.lines() {
+        let t = line.trim();
+        if next_is_san {
+            san = t
+                .replace("IP Address:", "")
+                .replace("DNS:", "")
+                .trim()
+                .to_string();
+            next_is_san = false;
+            continue;
+        }
+        if let Some(v) = t.strip_prefix("issuer=") {
+            issuer = v.trim().to_string();
+        } else if let Some(v) = t.strip_prefix("notAfter=") {
+            not_after = v.trim().to_string();
+        } else if t.starts_with("X509v3 Subject Alternative Name:") {
+            next_is_san = true;
+        }
+    }
+
+    let mut days_left = 0i64;
+    if !not_after.is_empty() {
+        if let Ok(d_out) = Command::new("date")
+            .args(["-d", &not_after, "+%s"])
+            .output()
+            .await
+        {
+            if let Ok(exp_ts) = String::from_utf8_lossy(&d_out.stdout).trim().parse::<i64>() {
+                let now = now_secs() as i64;
+                days_left = (exp_ts - now) / 86400;
+            }
+        }
+    }
+
+    Some(TlsCertInfo {
+        node: node.to_string(),
+        path: path.to_string(),
+        san: if san.is_empty() { "-".to_string() } else { san },
+        issuer: if issuer.is_empty() {
+            "-".to_string()
+        } else {
+            issuer
+        },
+        not_after,
+        days_left,
+        auto_renew,
+    })
+}
+
+async fn read_sysctl_u64(path: &str) -> u64 {
+    tokio::fs::read_to_string(path)
+        .await
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+async fn collect_security_posture(node: &str, nginx_rate_limit: bool) -> SecurityPosture {
+    let tcp_syncookies = read_sysctl_u64("/proc/sys/net/ipv4/tcp_syncookies").await == 1;
+    let tcp_max_syn_backlog = read_sysctl_u64("/proc/sys/net/ipv4/tcp_max_syn_backlog").await;
+    let rp_filter = read_sysctl_u64("/proc/sys/net/ipv4/conf/all/rp_filter").await as u32;
+
+    let mut firewall_active = false;
+    if let Ok(out) = Command::new("ufw").arg("status").output().await {
+        if String::from_utf8_lossy(&out.stdout).contains("Status: active") {
+            firewall_active = true;
+        }
+    }
+    if !firewall_active {
+        if let Ok(out) = Command::new("systemctl")
+            .args(["is-active", "firewalld"])
+            .output()
+            .await
+        {
+            if String::from_utf8_lossy(&out.stdout).trim() == "active" {
+                firewall_active = true;
+            }
+        }
+    }
+
+    let hardened = tcp_syncookies && tcp_max_syn_backlog >= 4096 && rp_filter >= 1;
+    SecurityPosture {
+        node: node.to_string(),
+        tcp_syncookies,
+        tcp_max_syn_backlog,
+        rp_filter,
+        firewall_active,
+        nginx_rate_limit,
+        hardened,
+    }
+}
+
+async fn handle_cert_renew(
+    headers: HeaderMap,
+    State(state): State<AgentState>,
+) -> Result<Json<GatewayActionResponse>, (StatusCode, String)> {
+    check_agent_auth(&headers, &state.cfg.agent_token)?;
+    let node = state.cfg.node_name.clone();
+
+    let out = if tokio::fs::metadata("/etc/systemd/system/hsk-acme-renew.service")
+        .await
+        .is_ok()
+    {
+        Command::new("systemctl")
+            .args(["start", "hsk-acme-renew.service"])
+            .output()
+            .await
+    } else {
+        Command::new("/root/.acme.sh/acme.sh")
+            .args(["--cron", "--home", "/root/.acme.sh"])
+            .output()
+            .await
+    };
+
+    match out {
+        Ok(o) if o.status.success() => {
+            let msg = "TLS certificate renewal triggered successfully".to_string();
+            push_event(
+                &state.events,
+                make_event(&node, "web", "tls-cert", "Normal", "CertRenewed", msg.clone()),
+            )
+            .await;
+            Ok(Json(GatewayActionResponse {
+                ok: true,
+                node,
+                action: "cert_renew".to_string(),
+                message: msg,
+            }))
+        }
+        Ok(o) => {
+            let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
+            Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                if err.is_empty() {
+                    "cert renewal failed".to_string()
+                } else {
+                    err
+                },
+            ))
+        }
+        Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, format!("spawn error: {e}"))),
+    }
+}
+
+async fn handle_security_harden(
+    headers: HeaderMap,
+    State(state): State<AgentState>,
+) -> Result<Json<GatewayActionResponse>, (StatusCode, String)> {
+    check_agent_auth(&headers, &state.cfg.agent_token)?;
+    let node = state.cfg.node_name.clone();
+
+    let conf = "\
+net.ipv4.tcp_syncookies = 1
+net.ipv4.tcp_max_syn_backlog = 4096
+net.ipv4.tcp_synack_retries = 2
+net.ipv4.tcp_fin_timeout = 15
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+";
+    let conf_path = "/etc/sysctl.d/99-z-ddos-hardening.conf";
+    tokio::fs::write(conf_path, conf)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("write sysctl failed: {e}")))?;
+
+    let out = Command::new("sysctl")
+        .args(["-p", conf_path])
+        .output()
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("sysctl failed: {e}")))?;
+
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err((StatusCode::INTERNAL_SERVER_ERROR, err));
+    }
+
+    let msg = "Kernel anti-DDoS sysctl hardening applied".to_string();
+    push_event(
+        &state.events,
+        make_event(&node, "kube-system", "kernel-sysctl", "Normal", "SecurityHardened", msg.clone()),
+    )
+    .await;
+
+    Ok(Json(GatewayActionResponse {
+        ok: true,
+        node,
+        action: "security_harden".to_string(),
+        message: msg,
+    }))
 }
