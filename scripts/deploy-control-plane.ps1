@@ -92,6 +92,18 @@ $NodeDefs = @(
                 restart_policy = "Always"
             },
             @{
+                name = "hsk-admin"; unit = "hsk-admin.service"; namespace = "web"; kind = "backend"
+                labels = @{ app = "hsk-admin"; tier = "web" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:8001"; interval_sec = 15; timeout_ms = 2000 }
+                restart_policy = "Always"
+            },
+            @{
+                name = "nginx"; unit = "nginx.service"; namespace = "web"; kind = "gateway"
+                labels = @{ app = "nginx"; tier = "ingress" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:443"; interval_sec = 15; timeout_ms = 2000 }
+                restart_policy = "Always"
+            },
+            @{
                 name = "mesh-lan"; unit = "mesh-lan.service"; namespace = "kube-system"; kind = "network"
                 labels = @{ app = "mesh-lan"; role = "hub" }
                 restart_policy = "Always"
@@ -128,14 +140,9 @@ $NodeDefs = @(
         name = "ratkin-huawei"; role = "edge"; vip = "10.99.0.4"; mesh_status = $null
         services = @(
             @{
-                name = "hsk-admin"; unit = "hsk-admin.service"; namespace = "web"; kind = "backend"
-                labels = @{ app = "hsk-admin"; tier = "web" }
-                restart_policy = "Always"
-            },
-            @{
                 name = "nginx"; unit = "nginx.service"; namespace = "web"; kind = "gateway"
-                labels = @{ app = "nginx"; tier = "ingress" }
-                probe = @{ kind = "tcp"; target = "127.0.0.1:80"; interval_sec = 15; timeout_ms = 2000 }
+                labels = @{ app = "nginx"; tier = "ingress"; role = "redirect" }
+                probe = @{ kind = "tcp"; target = "127.0.0.1:443"; interval_sec = 15; timeout_ms = 2000 }
                 restart_policy = "Always"
             },
             @{
