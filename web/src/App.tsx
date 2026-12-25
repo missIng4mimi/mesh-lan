@@ -29,10 +29,12 @@ import { StatsStrip } from './components/StatsStrip';
 import { ToastContainer, ToastItem } from './components/ToastContainer';
 import { ActiveTab, RefreshIntervalSec, TopBar } from './components/TopBar';
 import { TopologyView } from './components/TopologyView';
+import { useI18n } from './i18n';
 import { useTheme } from './theme';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
+  const { toggleLocale, t } = useI18n();
 
   // Auth state
   const [token, setToken] = useState<string | null>(() => getSavedToken());
@@ -66,12 +68,12 @@ export default function App() {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setToasts((prev) => [...prev, { id, message, variant }]);
     window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
+      setToasts((prev) => prev.filter((tItem) => tItem.id !== id));
     }, 3600);
   }, []);
 
   const dismissToast = useCallback((id: number) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+    setToasts((prev) => prev.filter((tItem) => tItem.id !== id));
   }, []);
 
   const loadData = useCallback(async () => {
@@ -119,7 +121,7 @@ export default function App() {
       setToken(res.token);
       setUsername(res.username);
     } catch (err) {
-      setLoginErr(err instanceof Error ? err.message : '登录失败');
+      setLoginErr(err instanceof Error ? err.message : t('login.failed'));
     } finally {
       setLoginLoading(false);
     }
@@ -137,10 +139,16 @@ export default function App() {
     setActionBusyKey(key);
     try {
       const res = await podAction(pod.node, pod.name, action);
-      pushToast(`${res.node} / ${res.name}: ${res.action} 成功`, 'success');
+      pushToast(
+        t('toast.actionSuccess', { node: res.node, name: res.name, action: res.action }),
+        'success'
+      );
       await loadData();
     } catch (err) {
-      pushToast(`操作失败: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      pushToast(
+        t('toast.actionFailed', { err: err instanceof Error ? err.message : String(err) }),
+        'error'
+      );
     } finally {
       setActionBusyKey(null);
     }
@@ -158,11 +166,14 @@ export default function App() {
     setRegisterBusy(true);
     try {
       const res = await registerWorkload(node, spec);
-      pushToast(`${res.node} / ${res.name}: 已接入托管`, 'success');
+      pushToast(t('toast.registered', { node: res.node, name: res.name }), 'success');
       setRegisterOpen(false);
       await loadData();
     } catch (err) {
-      pushToast(`接入失败: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      pushToast(
+        t('toast.registerFailed', { err: err instanceof Error ? err.message : String(err) }),
+        'error'
+      );
     } finally {
       setRegisterBusy(false);
     }
@@ -173,10 +184,13 @@ export default function App() {
     setActionBusyKey(key);
     try {
       await deleteWorkload(pod.node, pod.name);
-      pushToast(`已从 ${pod.node} 移除托管服务 ${pod.name}`, 'info');
+      pushToast(t('toast.removed', { node: pod.node, name: pod.name }), 'info');
       await loadData();
     } catch (err) {
-      pushToast(`移除失败: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      pushToast(
+        t('toast.removeFailed', { err: err instanceof Error ? err.message : String(err) }),
+        'error'
+      );
     } finally {
       setActionBusyKey(null);
     }
@@ -192,6 +206,8 @@ export default function App() {
       <LoginView
         theme={theme}
         onToggleTheme={toggleTheme}
+        onToggleLocale={toggleLocale}
+        t={t}
         onLogin={handleLogin}
         loading={loginLoading}
         error={loginErr}
@@ -207,6 +223,8 @@ export default function App() {
       <TopBar
         theme={theme}
         onToggleTheme={toggleTheme}
+        onToggleLocale={toggleLocale}
+        t={t}
         username={username}
         activeTab={activeTab}
         onChangeTab={setActiveTab}
@@ -221,15 +239,15 @@ export default function App() {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         {errorMsg && (
           <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
-            获取集群状态失败: {errorMsg}
+            {t('err.overviewFailed', { err: errorMsg })}
           </div>
         )}
 
         {activeTab === 'overview' && (
           <>
-            <StatsStrip overview={overview} />
+            <StatsStrip overview={overview} t={t} />
 
-            <MetricsChart history={metricsHistory} nodes={nodes} />
+            <MetricsChart history={metricsHistory} nodes={nodes} t={t} />
 
             <div className="flex items-center justify-end">
               <button
@@ -238,13 +256,14 @@ export default function App() {
                 className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium"
               >
                 <Share2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                打开 Mesh 交互拓扑视图
+                {t('topo.openBtn')}
               </button>
             </div>
 
             <NodeGrid
               nodes={nodes}
               theme={theme}
+              t={t}
               onSelectNodePods={handleInspectNodePods}
             />
 
@@ -254,6 +273,7 @@ export default function App() {
               nodeFilter={nodeFilter}
               onChangeNodeFilter={setNodeFilter}
               actionBusyKey={actionBusyKey}
+              t={t}
               onPodAction={handlePodActionRequest}
               onOpenLogs={(pod) => setLogTarget(pod)}
               onOpenRegister={() => setRegisterOpen(true)}
@@ -266,16 +286,18 @@ export default function App() {
           <TopologyView
             nodes={nodes}
             theme={theme}
+            t={t}
             onInspectNodePods={handleInspectNodePods}
           />
         )}
 
         {activeTab === 'nodes' && (
           <div className="space-y-6">
-            <MetricsChart history={metricsHistory} nodes={nodes} />
+            <MetricsChart history={metricsHistory} nodes={nodes} t={t} />
             <NodeGrid
               nodes={nodes}
               theme={theme}
+              t={t}
               onSelectNodePods={handleInspectNodePods}
             />
           </div>
@@ -288,6 +310,7 @@ export default function App() {
             nodeFilter={nodeFilter}
             onChangeNodeFilter={setNodeFilter}
             actionBusyKey={actionBusyKey}
+            t={t}
             onPodAction={handlePodActionRequest}
             onOpenLogs={(pod) => setLogTarget(pod)}
             onOpenRegister={() => setRegisterOpen(true)}
@@ -295,26 +318,32 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'events' && <EventsView events={events} nodes={nodes} />}
+        {activeTab === 'events' && <EventsView events={events} nodes={nodes} t={t} />}
       </main>
 
       <RegisterWorkloadModal
         open={registerOpen}
         nodes={nodes}
         busy={registerBusy}
+        t={t}
         onClose={() => setRegisterOpen(false)}
         onSubmit={handleRegisterWorkload}
       />
 
       <ConfirmModal
         open={confirmStopPod !== null}
-        title="确认停止服务"
+        title={t('pods.stopTitle')}
         description={
           confirmStopPod
-            ? `确定要停止节点 ${confirmStopPod.node} 上的 ${confirmStopPod.name} (${confirmStopPod.unit}) 吗？`
+            ? t('pods.stopDesc', {
+                node: confirmStopPod.node,
+                name: confirmStopPod.name,
+                unit: confirmStopPod.unit,
+              })
             : ''
         }
-        confirmLabel="确认停止"
+        confirmLabel={t('pods.stopConfirm')}
+        cancelLabel={t('common.cancel')}
         variant="danger"
         busy={
           confirmStopPod !== null &&
@@ -331,13 +360,17 @@ export default function App() {
 
       <ConfirmModal
         open={confirmDeletePod !== null}
-        title="移除服务托管"
+        title={t('pods.removeTitle')}
         description={
           confirmDeletePod
-            ? `确定从 ${confirmDeletePod.node} 的控制面托管列表中移除 ${confirmDeletePod.name} 吗？（不会停止底层 systemd 服务本身）`
+            ? t('pods.removeDesc', {
+                node: confirmDeletePod.node,
+                name: confirmDeletePod.name,
+              })
             : ''
         }
-        confirmLabel="确认移除"
+        confirmLabel={t('pods.removeConfirm')}
+        cancelLabel={t('common.cancel')}
         variant="danger"
         busy={
           confirmDeletePod !== null &&
@@ -352,7 +385,7 @@ export default function App() {
         }}
       />
 
-      <LogDrawer pod={logTarget} onClose={() => setLogTarget(null)} />
+      <LogDrawer pod={logTarget} t={t} onClose={() => setLogTarget(null)} />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

@@ -1,6 +1,7 @@
 import {
   Bell,
   Box,
+  Languages,
   LayoutDashboard,
   LogOut,
   Network,
@@ -9,6 +10,7 @@ import {
   Share2,
   Sparkles,
 } from 'lucide-react';
+import { TFunction, TranslationKey } from '../i18n';
 import { ThemeMode } from '../theme';
 import { formatTimestamp } from '../utils/format';
 
@@ -18,6 +20,8 @@ export type RefreshIntervalSec = 5 | 15 | 0;
 interface TopBarProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onToggleLocale: () => void;
+  t: TFunction;
   username: string;
   activeTab: ActiveTab;
   onChangeTab: (tab: ActiveTab) => void;
@@ -29,17 +33,19 @@ interface TopBarProps {
   onLogout: () => void;
 }
 
-const TABS: { id: ActiveTab; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'overview', label: '总览', icon: LayoutDashboard },
-  { id: 'topology', label: '拓扑', icon: Share2 },
-  { id: 'nodes', label: '节点', icon: Server },
-  { id: 'pods', label: '服务', icon: Box },
-  { id: 'events', label: '事件', icon: Bell },
+const TABS: { id: ActiveTab; labelKey: TranslationKey; icon: typeof LayoutDashboard }[] = [
+  { id: 'overview', labelKey: 'tab.overview', icon: LayoutDashboard },
+  { id: 'topology', labelKey: 'tab.topology', icon: Share2 },
+  { id: 'nodes', labelKey: 'tab.nodes', icon: Server },
+  { id: 'pods', labelKey: 'tab.pods', icon: Box },
+  { id: 'events', labelKey: 'tab.events', icon: Bell },
 ];
 
 export function TopBar({
   theme,
   onToggleTheme,
+  onToggleLocale,
+  t,
   username,
   activeTab,
   onChangeTab,
@@ -90,7 +96,7 @@ export function TopBar({
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  <span>{tab.label}</span>
+                  <span>{t(tab.labelKey)}</span>
                 </button>
               );
             })}
@@ -99,19 +105,19 @@ export function TopBar({
 
         {/* Right Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden md:inline-block font-mono text-[11px] text-[var(--text-muted)]">
-            更新于 {formatTimestamp(lastUpdatedAt)}
+          <span className="hidden md:inline-block font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            {t('topbar.updatedAt')} {formatTimestamp(lastUpdatedAt)}
           </span>
 
           <select
             value={refreshInterval}
             onChange={(e) => onChangeRefreshInterval(Number(e.target.value) as RefreshIntervalSec)}
-            aria-label="自动刷新间隔"
+            aria-label="Refresh interval"
             className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
           >
-            <option value={5}>5s 刷新</option>
-            <option value={15}>15s 刷新</option>
-            <option value={0}>手动刷新</option>
+            <option value={5}>{t('topbar.refresh5s')}</option>
+            <option value={15}>{t('topbar.refresh15s')}</option>
+            <option value={0}>{t('topbar.refreshManual')}</option>
           </select>
 
           <button
@@ -119,34 +125,42 @@ export function TopBar({
             onClick={onRefresh}
             disabled={loading}
             className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-50"
-            title="立即刷新"
+            title={t('common.refresh')}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[var(--accent-primary)]' : ''}`} />
-            <span className="hidden sm:inline">刷新</span>
+            <span className="hidden sm:inline">{t('common.refresh')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleLocale}
+            className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
+            title="Switch Language"
+          >
+            <Languages className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span>{t('lang.switch')}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleTheme}
             className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
-            title="切换主题"
+            title="Switch Theme"
           >
             <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            <span className="hidden sm:inline">{theme === 'aurora' ? 'Aurora' : 'Obsidian'}</span>
+            <span className="hidden sm:inline">
+              {theme === 'aurora' ? t('theme.auroraShort') : t('theme.obsidianShort')}
+            </span>
           </button>
-
-          <span className="hidden lg:inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
-            {username}
-          </span>
 
           <button
             type="button"
             onClick={onLogout}
             className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium hover:border-rose-500/40 hover:text-rose-300"
-            title="退出登录"
+            title={t('topbar.logout')}
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">退出</span>
+            <span className="hidden sm:inline">{t('topbar.logout')}</span>
           </button>
         </div>
       </div>

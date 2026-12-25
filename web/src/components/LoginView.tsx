@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, KeyRound, Network, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Languages, Network, Sparkles } from 'lucide-react';
+import { TFunction } from '../i18n';
 import { ThemeMode } from '../theme';
 
 interface LoginViewProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onToggleLocale: () => void;
+  t: TFunction;
   onLogin: (accessKey: string) => Promise<void>;
   loading: boolean;
   error: string | null;
@@ -13,6 +16,8 @@ interface LoginViewProps {
 export function LoginView({
   theme,
   onToggleTheme,
+  onToggleLocale,
+  t,
   onLogin,
   loading,
   error,
@@ -29,15 +34,25 @@ export function LoginView({
 
   return (
     <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
-      {/* 右上角主题切换 */}
-      <button
-        type="button"
-        onClick={onToggleTheme}
-        className="themed-btn-ghost absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
-      >
-        <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-        {theme === 'aurora' ? 'Aurora 主题' : 'Obsidian 主题'}
-      </button>
+      {/* Top-right controls */}
+      <div className="absolute right-5 top-5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onToggleLocale}
+          className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
+        >
+          <Languages className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          {t('lang.switch')}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="themed-btn-ghost inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          {theme === 'aurora' ? t('theme.aurora') : t('theme.obsidian')}
+        </button>
+      </div>
 
       <div className="glass-card w-full max-w-md rounded-2xl p-8 shadow-2xl">
         <div className="mb-6 flex items-center gap-3.5">
@@ -54,7 +69,7 @@ export function LoginView({
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              内网 Mesh 组网 · 集群工作负载统一管控
+              {t('login.subtitle')}
             </p>
           </div>
         </div>
@@ -66,7 +81,7 @@ export function LoginView({
               className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]"
             >
               <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              访问密钥 (Access Key)
+              {t('login.accessKey')}
             </label>
             <div className="relative">
               <input
@@ -76,14 +91,14 @@ export function LoginView({
                 onChange={(e) => setAccessKey(e.target.value)}
                 required
                 autoFocus
-                placeholder="请输入控制面访问密钥"
+                placeholder={t('login.placeholder')}
                 className="themed-input w-full rounded-xl py-2.5 pl-3.5 pr-10 font-mono text-sm placeholder:text-[var(--text-muted)]"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((v) => !v)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                aria-label={showKey ? '隐藏密钥' : '显示密钥'}
+                aria-label="Toggle key visibility"
               >
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -101,7 +116,7 @@ export function LoginView({
             disabled={loading || !accessKey.trim()}
             className="themed-btn-primary w-full rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50"
           >
-            {loading ? '正在验证并连接集群...' : '进入控制台'}
+            {loading ? t('login.submitting') : t('login.submit')}
           </button>
         </form>
       </div>

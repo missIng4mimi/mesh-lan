@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Network, Server } from 'lucide-react';
 import { NodeInfo } from '../api';
+import { TFunction } from '../i18n';
 import { ThemeMode } from '../theme';
 import {
   formatBytesMb,
@@ -13,6 +14,7 @@ import {
 interface TopologyViewProps {
   nodes: NodeInfo[];
   theme: ThemeMode;
+  t: TFunction;
   onInspectNodePods: (nodeName: string) => void;
 }
 
@@ -37,7 +39,7 @@ function normalizeVip(vip: string): string {
   return vip.split('/')[0].trim();
 }
 
-export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewProps) {
+export function TopologyView({ nodes, theme, t, onInspectNodePods }: TopologyViewProps) {
   const [selectedName, setSelectedName] = useState<string | null>(() => nodes[0]?.name ?? null);
 
   const positioned = useMemo<PositionedNode[]>(() => {
@@ -138,7 +140,7 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
   if (nodes.length === 0) {
     return (
       <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
-        暂无节点数据，无法生成 Mesh 拓扑视图
+        {t('topo.empty')}
       </div>
     );
   }
@@ -151,7 +153,7 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <Network className="h-4 w-4 text-[var(--accent-primary)]" />
-              Mesh 组网实时拓扑
+              {t('topo.title')}
             </h2>
             <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1">
@@ -161,7 +163,7 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
                 <span className="h-2 w-2 rounded-full bg-amber-400" /> &lt;100ms
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-sky-400" /> Mesh 隧道
+                <span className="h-2 w-2 rounded-full bg-sky-400" /> {t('topo.meshTunnel')}
               </span>
             </div>
           </div>
@@ -398,8 +400,8 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
                     </div>
                     <div className="col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2.5">
                       <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
-                        <span>内存使用</span>
-                        <span className="font-mono">
+                        <span>{t('common.memory')}</span>
+                        <span className="font-mono tabular-nums">
                           {formatBytesMb(selectedNode.mem_used_mb)} / {formatBytesMb(selectedNode.mem_total_mb)}
                         </span>
                       </div>
@@ -409,7 +411,7 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
                   <div className="space-y-2">
                     <div className="text-xs font-medium text-[var(--text-secondary)]">Mesh Peers</div>
                     {(selectedNode.mesh?.peers ?? []).length === 0 ? (
-                      <div className="text-xs text-[var(--text-muted)]">暂无 Peer 延迟遥测</div>
+                      <div className="text-xs text-[var(--text-muted)]">{t('topo.noTelemetry')}</div>
                     ) : (
                       <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                         {selectedNode.mesh?.peers.map((peer) => (
@@ -419,7 +421,7 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
                           >
                             <span className="font-mono text-[var(--text-secondary)]">{peer.vip}</span>
                             <span
-                              className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${getRttColorClass(
+                              className={`rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${getRttColorClass(
                                 peer.rtt_ms
                               )}`}
                             >
@@ -433,7 +435,7 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
                 </>
               ) : (
                 <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 break-all">
-                  节点离线: {selectedNode.error || '无法连接 Agent'}
+                  {t('topo.offlineErr', { err: selectedNode.error || t('topo.agentUnreachable') })}
                 </div>
               )}
 
@@ -442,12 +444,12 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
                 onClick={() => onInspectNodePods(selectedNode.name)}
                 className="themed-btn-primary mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium"
               >
-                查看 {selectedNode.name} 上的 Pods
+                {t('topo.inspectPods', { node: selectedNode.name })}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
-            <div className="text-xs text-[var(--text-muted)]">请选择一个节点</div>
+            <div className="text-xs text-[var(--text-muted)]">{t('topo.selectNode')}</div>
           )}
         </div>
       </div>
@@ -456,13 +458,13 @@ export function TopologyView({ nodes, theme, onInspectNodePods }: TopologyViewPr
       <div className="glass-card rounded-2xl p-4">
         <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <Server className="h-4 w-4 text-[var(--accent-primary)]" />
-          Peer RTT 延迟矩阵
+          {t('topo.matrixTitle')}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
               <tr>
-                <th className="px-3 py-2 font-medium">源节点</th>
+                <th className="px-3 py-2 font-medium">{t('topo.sourceNode')}</th>
                 {nodes.map((col) => (
                   <th key={col.name} className="px-3 py-2 font-medium font-mono">
                     {col.name}

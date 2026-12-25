@@ -1,5 +1,6 @@
 import { ArrowUpRight, Server } from 'lucide-react';
 import { NodeInfo } from '../api';
+import { TFunction } from '../i18n';
 import { ThemeMode } from '../theme';
 import {
   formatBytesMb,
@@ -11,17 +12,18 @@ import {
 interface NodeGridProps {
   nodes: NodeInfo[];
   theme: ThemeMode;
+  t: TFunction;
   onSelectNodePods: (nodeName: string) => void;
 }
 
-export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
+export function NodeGrid({ nodes, theme, t, onSelectNodePods }: NodeGridProps) {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <Server className="h-4 w-4 text-[var(--accent-primary)]" />
-          节点状态 (Nodes)
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-normal text-[var(--text-muted)]">
+          {t('nodes.title')}
+          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-normal tabular-nums text-[var(--text-muted)]">
             {nodes.length}
           </span>
         </h2>
@@ -29,7 +31,7 @@ export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
 
       {nodes.length === 0 ? (
         <div className="glass-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
-          暂无节点信息
+          {t('nodes.empty')}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -76,8 +78,8 @@ export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
                     <>
                       <div className="space-y-1.5">
                         <div className="flex justify-between text-xs text-[var(--text-secondary)]">
-                          <span>内存</span>
-                          <span className="font-mono">
+                          <span>{t('common.memory')}</span>
+                          <span className="font-mono tabular-nums">
                             {formatBytesMb(node.mem_used_mb)} / {formatBytesMb(node.mem_total_mb)} ({memPct}%)
                           </span>
                         </div>
@@ -91,7 +93,7 @@ export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--text-secondary)]">
+                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--text-secondary)] tabular-nums">
                         <span className="font-mono">Load: {node.load_1m.toFixed(2)}</span>
                         <span className="font-mono">Up: {formatUptime(node.uptime_sec)}</span>
                       </div>
@@ -103,7 +105,7 @@ export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
                             {node.mesh.peers.map((peer) => (
                               <span
                                 key={peer.vip}
-                                className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${getRttColorClass(
+                                className={`rounded border px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${getRttColorClass(
                                   peer.rtt_ms
                                 )}`}
                               >
@@ -116,7 +118,7 @@ export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
                     </>
                   ) : (
                     <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300 break-all">
-                      节点离线: {node.error || '无法连接 Agent'}
+                      {t('topo.offlineErr', { err: node.error || t('topo.agentUnreachable') })}
                     </div>
                   )}
                 </div>
@@ -127,7 +129,7 @@ export function NodeGrid({ nodes, theme, onSelectNodePods }: NodeGridProps) {
                     onClick={() => onSelectNodePods(node.name)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
                   >
-                    查看节点 Pods
+                    {t('nodes.viewPods')}
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </button>
                 </div>

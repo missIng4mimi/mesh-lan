@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { NodeInfo, PodInfo } from '../api';
+import { TFunction } from '../i18n';
 import {
   formatBytesMb,
   statusBadgeClass,
@@ -27,6 +28,7 @@ interface PodTableProps {
   nodeFilter: string;
   onChangeNodeFilter: (node: string) => void;
   actionBusyKey: string | null;
+  t: TFunction;
   onPodAction: (pod: PodInfo, action: 'start' | 'stop' | 'restart') => void;
   onOpenLogs: (pod: PodInfo) => void;
   onOpenRegister: () => void;
@@ -39,6 +41,7 @@ export function PodTable({
   nodeFilter,
   onChangeNodeFilter,
   actionBusyKey,
+  t,
   onPodAction,
   onOpenLogs,
   onOpenRegister,
@@ -110,8 +113,8 @@ export function PodTable({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <Box className="h-4 w-4 text-emerald-400" />
-          工作负载与服务 (Pods)
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-normal text-[var(--text-muted)]">
+          {t('pods.title')}
+          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-normal tabular-nums text-[var(--text-muted)]">
             {filteredAndSortedPods.length} / {pods.length}
           </span>
         </h2>
@@ -123,7 +126,7 @@ export function PodTable({
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="搜索名称 / unit / label..."
+              placeholder={t('pods.searchPlaceholder')}
               className="themed-input rounded-lg py-1.5 pl-8 pr-3 text-xs placeholder:text-[var(--text-muted)]"
             />
           </div>
@@ -131,10 +134,10 @@ export function PodTable({
           <select
             value={nodeFilter}
             onChange={(e) => onChangeNodeFilter(e.target.value)}
-            aria-label="按节点过滤"
+            aria-label="Filter by node"
             className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
           >
-            <option value="all">全部节点</option>
+            <option value="all">{t('common.allNodes')}</option>
             {nodes.map((n) => (
               <option key={n.name} value={n.name}>
                 {n.name}
@@ -145,10 +148,10 @@ export function PodTable({
           <select
             value={namespaceFilter}
             onChange={(e) => setNamespaceFilter(e.target.value)}
-            aria-label="按 Namespace 过滤"
+            aria-label="Filter by namespace"
             className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
           >
-            <option value="all">全部 Namespace</option>
+            <option value="all">{t('common.allNamespaces')}</option>
             {namespaces.map((ns) => (
               <option key={ns} value={ns}>
                 {ns}
@@ -159,10 +162,10 @@ export function PodTable({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="按状态过滤"
+            aria-label="Filter by status"
             className="themed-input rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
           >
-            <option value="all">全部状态</option>
+            <option value="all">{t('common.allStatuses')}</option>
             <option value="Running">Running</option>
             <option value="Stopped">Stopped</option>
             <option value="Pending">Pending</option>
@@ -175,7 +178,7 @@ export function PodTable({
             className="themed-btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium"
           >
             <Plus className="h-3.5 w-3.5" />
-            接入服务
+            {t('pods.registerBtn')}
           </button>
         </div>
       </div>
@@ -190,42 +193,42 @@ export function PodTable({
                   onClick={() => toggleSort('name')}
                   className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                 >
-                  Pod / Labels
+                  {t('pods.colName')}
                   <ArrowDownUp className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-4 py-3 font-medium">Namespace</th>
-              <th className="px-4 py-3 font-medium">所在节点</th>
+              <th className="px-4 py-3 font-medium">{t('pods.colNamespace')}</th>
+              <th className="px-4 py-3 font-medium">{t('pods.colNode')}</th>
               <th className="px-4 py-3 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort('status')}
                   className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                 >
-                  状态 / 探针
+                  {t('pods.colStatus')}
                   <ArrowDownUp className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-4 py-3 font-medium">重启</th>
+              <th className="px-4 py-3 font-medium">{t('pods.colRestarts')}</th>
               <th className="px-4 py-3 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort('memory')}
                   className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                 >
-                  内存
+                  {t('pods.colMemory')}
                   <ArrowDownUp className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-4 py-3 font-medium">PID</th>
-              <th className="px-4 py-3 text-right font-medium">管控操作</th>
+              <th className="px-4 py-3 font-medium">{t('pods.colPid')}</th>
+              <th className="px-4 py-3 text-right font-medium">{t('pods.colActions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-subtle)]">
             {filteredAndSortedPods.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center text-[var(--text-muted)]">
-                  暂无匹配的 Pod 服务
+                  {t('pods.empty')}
                 </td>
               </tr>
             ) : (
@@ -285,13 +288,13 @@ export function PodTable({
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[var(--text-secondary)]">
+                    <td className="px-4 py-3 font-mono tabular-nums text-[var(--text-secondary)]">
                       {pod.restart_count ?? 0}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[var(--text-secondary)]">
+                    <td className="px-4 py-3 font-mono tabular-nums text-[var(--text-secondary)]">
                       {formatBytesMb(pod.memory_mb)}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[var(--text-muted)]">
+                    <td className="px-4 py-3 font-mono tabular-nums text-[var(--text-muted)]">
                       {pod.pid || '-'}
                     </td>
                     <td className="px-4 py-3">
@@ -301,45 +304,45 @@ export function PodTable({
                             type="button"
                             disabled={busy}
                             onClick={() => onPodAction(pod, 'start')}
-                            title="启动"
+                            title={t('pods.start')}
                             className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
                           >
-                            <Play className="h-3 w-3" /> 启动
+                            <Play className="h-3 w-3" /> {t('pods.start')}
                           </button>
                         )}
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => onPodAction(pod, 'restart')}
-                          title="重启"
+                          title={t('pods.restart')}
                           className="inline-flex items-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[11px] text-[var(--accent-primary)] hover:brightness-110 disabled:opacity-50"
                         >
-                          <RotateCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} /> 重启
+                          <RotateCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} /> {t('pods.restart')}
                         </button>
                         {pod.status === 'Running' && (
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => onPodAction(pod, 'stop')}
-                            title="停止"
+                            title={t('pods.stop')}
                             className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
                           >
-                            <Square className="h-3 w-3" /> 停止
+                            <Square className="h-3 w-3" /> {t('pods.stop')}
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => onOpenLogs(pod)}
-                          title="查看日志"
+                          title={t('pods.logs')}
                           className="themed-btn-ghost inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px]"
                         >
-                          <Terminal className="h-3 w-3" /> Logs
+                          <Terminal className="h-3 w-3" /> {t('pods.logs')}
                         </button>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => onDeleteWorkload(pod)}
-                          title="从集群移除托管"
+                          title={t('pods.removeTitle')}
                           className="themed-btn-ghost inline-flex items-center rounded-lg p-1.5 text-[var(--text-muted)] hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Activity } from 'lucide-react';
 import { MetricsHistoryResponse, NodeInfo } from '../api';
+import { TFunction } from '../i18n';
 import { formatTimestamp } from '../utils/format';
 
 interface MetricsChartProps {
   history: MetricsHistoryResponse | null;
   nodes: NodeInfo[];
+  t: TFunction;
 }
 
-export function MetricsChart({ history, nodes }: MetricsChartProps) {
+export function MetricsChart({ history, nodes, t }: MetricsChartProps) {
   const nodeNames = useMemo(() => {
     const fromNodes = nodes.map((n) => n.name);
     if (fromNodes.length > 0) return fromNodes;
@@ -71,19 +73,20 @@ export function MetricsChart({ history, nodes }: MetricsChartProps) {
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-[var(--accent-primary)]" />
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            节点资源趋势 (15s 采样)
+            {t('metrics.title')}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-3 text-[11px]">
+          <div className="flex items-center gap-3 text-[11px] tabular-nums">
             <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <span className="h-2 w-2 rounded-full bg-[#77BBDD]" />
-              内存: <strong className="font-mono text-[var(--text-primary)]">{latestMemPct}%</strong>
+              <span className="h-2 w-2 rounded-full bg-sky-400" />
+              {t('metrics.memory')}:{' '}
+              <strong className="font-mono text-[var(--text-primary)]">{latestMemPct}%</strong>
             </span>
             <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <span className="h-2 w-2 rounded-full bg-[#77DD77]" />
-              Load 1m:{' '}
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              {t('metrics.load')}:{' '}
               <strong className="font-mono text-[var(--text-primary)]">
                 {latestLoad.toFixed(2)}
               </strong>
@@ -93,7 +96,7 @@ export function MetricsChart({ history, nodes }: MetricsChartProps) {
           <select
             value={activeNode}
             onChange={(e) => setSelectedNode(e.target.value)}
-            aria-label="选择趋势节点"
+            aria-label="Select trend node"
             className="themed-input rounded-lg px-2.5 py-1 text-xs text-[var(--text-secondary)]"
           >
             {nodeNames.map((name) => (
@@ -107,7 +110,7 @@ export function MetricsChart({ history, nodes }: MetricsChartProps) {
 
       {points.length < 2 ? (
         <div className="flex h-36 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] text-xs text-[var(--text-muted)]">
-          正在采集节点时序指标（每 15 秒采样一次，请稍候）...
+          {t('metrics.collecting')}
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
@@ -116,12 +119,12 @@ export function MetricsChart({ history, nodes }: MetricsChartProps) {
             <line x1="12" y1="70" x2="548" y2="70" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
             <line x1="12" y1="105" x2="548" y2="105" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
 
-            <path d={memPath} fill="none" stroke="#77BBDD" strokeWidth="2.2" strokeLinecap="round" />
-            <path d={loadPath} fill="none" stroke="#77DD77" strokeWidth="2.0" strokeLinecap="round" />
+            <path d={memPath} fill="none" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" />
+            <path d={loadPath} fill="none" stroke="#34d399" strokeWidth="2.0" strokeLinecap="round" />
           </svg>
-          <div className="flex justify-between px-2 text-[10px] font-mono text-[var(--text-muted)]">
+          <div className="flex justify-between px-2 text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
             <span>{formatTimestamp(points[0].timestamp * 1000)}</span>
-            <span>共 {points.length} 个采样点</span>
+            <span>{t('metrics.samples', { count: points.length })}</span>
             <span>{formatTimestamp(points[points.length - 1].timestamp * 1000)}</span>
           </div>
         </div>

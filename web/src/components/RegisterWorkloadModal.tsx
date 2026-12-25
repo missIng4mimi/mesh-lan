@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { PlusCircle, X } from 'lucide-react';
 import { NodeInfo, ServiceWorkloadSpec } from '../api';
+import { TFunction } from '../i18n';
 
 interface RegisterWorkloadModalProps {
   open: boolean;
   nodes: NodeInfo[];
   busy: boolean;
+  t: TFunction;
   onClose: () => void;
   onSubmit: (node: string, spec: ServiceWorkloadSpec) => Promise<void>;
 }
@@ -14,6 +16,7 @@ export function RegisterWorkloadModal({
   open,
   nodes,
   busy,
+  t,
   onClose,
   onSubmit,
 }: RegisterWorkloadModalProps) {
@@ -92,7 +95,7 @@ export function RegisterWorkloadModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="接入新服务工作负载"
+      aria-label={t('reg.title')}
     >
       <div
         className="glass-card w-full max-w-lg rounded-2xl p-6 shadow-2xl"
@@ -102,7 +105,7 @@ export function RegisterWorkloadModal({
           <div className="flex items-center gap-2">
             <PlusCircle className="h-5 w-5 text-[var(--accent-primary)]" />
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              接入项目服务 (Register Workload)
+              {t('reg.title')}
             </h3>
           </div>
           <button
@@ -118,7 +121,7 @@ export function RegisterWorkloadModal({
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">目标节点</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.targetNode')}</label>
               <select
                 value={node}
                 onChange={(e) => setNode(e.target.value)}
@@ -146,13 +149,13 @@ export function RegisterWorkloadModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">Pod 名称</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.podName')}</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                placeholder="例如: my-api"
+                placeholder={t('reg.podPlaceholder')}
                 className="themed-input w-full rounded-lg px-2.5 py-2"
               />
             </div>
@@ -163,7 +166,7 @@ export function RegisterWorkloadModal({
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
                 required
-                placeholder="例如: my-api.service"
+                placeholder={t('reg.unitPlaceholder')}
                 className="themed-input w-full rounded-lg px-2.5 py-2 font-mono"
               />
             </div>
@@ -171,7 +174,7 @@ export function RegisterWorkloadModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">类型 (Kind)</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.kind')}</label>
               <input
                 type="text"
                 value={kind}
@@ -181,7 +184,7 @@ export function RegisterWorkloadModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">重启策略</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.restartPolicy')}</label>
               <select
                 value={restartPolicy}
                 onChange={(e) =>
@@ -189,17 +192,15 @@ export function RegisterWorkloadModal({
                 }
                 className="themed-input w-full rounded-lg px-2.5 py-2"
               >
-                <option value="Always">Always (探针失败自动重启)</option>
+                <option value="Always">{t('reg.policyAlways')}</option>
                 <option value="OnFailure">OnFailure</option>
-                <option value="Never">Never (仅告警不重启)</option>
+                <option value="Never">{t('reg.policyNever')}</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-[var(--text-secondary)]">
-              Labels (逗号分隔 key=value)
-            </label>
+            <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.labels')}</label>
             <input
               type="text"
               value={labelsInput}
@@ -211,19 +212,19 @@ export function RegisterWorkloadModal({
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">健康探针</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.probe')}</label>
               <select
                 value={probeKind}
                 onChange={(e) => setProbeKind(e.target.value as 'none' | 'http' | 'tcp')}
                 className="themed-input w-full rounded-lg px-2.5 py-2"
               >
-                <option value="none">不启用</option>
+                <option value="none">{t('reg.probeNone')}</option>
                 <option value="http">HTTP GET</option>
                 <option value="tcp">TCP Connect</option>
               </select>
             </div>
             <div className="col-span-2">
-              <label className="mb-1 block text-[var(--text-secondary)]">探针目标地址</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">{t('reg.probeTarget')}</label>
               <input
                 type="text"
                 disabled={probeKind === 'none'}
@@ -234,7 +235,7 @@ export function RegisterWorkloadModal({
                     ? 'http://127.0.0.1:8080/health'
                     : probeKind === 'tcp'
                       ? '127.0.0.1:5432'
-                      : '未启用探针'
+                      : t('reg.probeDisabled')
                 }
                 className="themed-input w-full rounded-lg px-2.5 py-2 font-mono disabled:opacity-45"
               />
@@ -248,14 +249,14 @@ export function RegisterWorkloadModal({
               onClick={onClose}
               className="themed-btn-ghost rounded-lg px-4 py-2 font-medium"
             >
-              取消
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={busy || !name.trim() || !unit.trim()}
               className="themed-btn-primary rounded-lg px-4 py-2 font-medium disabled:opacity-50"
             >
-              {busy ? '接入中...' : '确认接入'}
+              {busy ? t('reg.submitting') : t('reg.submit')}
             </button>
           </div>
         </form>

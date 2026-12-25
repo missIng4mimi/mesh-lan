@@ -1,11 +1,13 @@
 import { Activity, Box, Cpu, Server } from 'lucide-react';
 import { ClusterOverview } from '../api';
+import { TFunction } from '../i18n';
 
 interface StatsStripProps {
   overview: ClusterOverview | null;
+  t: TFunction;
 }
 
-export function StatsStrip({ overview }: StatsStripProps) {
+export function StatsStrip({ overview, t }: StatsStripProps) {
   const nodes = overview?.nodes ?? [];
   const pods = overview?.pods ?? [];
 
@@ -22,40 +24,46 @@ export function StatsStrip({ overview }: StatsStripProps) {
     <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <div className="glass-card glass-card-hover rounded-2xl p-4">
         <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-          <span>在线节点 (Nodes)</span>
-          <Server className="h-4 w-4 text-[var(--accent-primary)]" />
+          <span>{t('stats.onlineNodes')}</span>
+          <div className="rounded-xl bg-sky-500/10 p-2 text-sky-400">
+            <Server className="h-4 w-4" />
+          </div>
         </div>
-        <div className="mt-2.5 flex items-baseline gap-1.5">
+        <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
           <span className="text-2xl font-semibold text-[var(--text-primary)]">{onlineNodes}</span>
           <span className="text-xs text-[var(--text-muted)]">/ {nodes.length}</span>
         </div>
         <div className="mt-2 text-[11px] text-[var(--text-muted)]">
           {nodes.length > 0 && onlineNodes === nodes.length
-            ? '全节点健康在线'
-            : `${nodes.length - onlineNodes} 个节点离线`}
+            ? t('stats.allHealthy')
+            : t('stats.nodesOffline', { count: nodes.length - onlineNodes })}
         </div>
       </div>
 
       <div className="glass-card glass-card-hover rounded-2xl p-4">
         <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-          <span>运行中 Pods</span>
-          <Box className="h-4 w-4 text-emerald-400" />
+          <span>{t('stats.runningPods')}</span>
+          <div className="rounded-xl bg-emerald-500/10 p-2 text-emerald-400">
+            <Box className="h-4 w-4" />
+          </div>
         </div>
-        <div className="mt-2.5 flex items-baseline gap-1.5">
+        <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
           <span className="text-2xl font-semibold text-[var(--text-primary)]">{runningPods}</span>
           <span className="text-xs text-[var(--text-muted)]">/ {pods.length}</span>
         </div>
         <div className="mt-2 text-[11px] text-[var(--text-muted)]">
-          跨节点受管 systemd / 服务单元
+          {t('stats.managedUnits')}
         </div>
       </div>
 
       <div className="glass-card glass-card-hover rounded-2xl p-4">
         <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-          <span>集群内存占用</span>
-          <Cpu className="h-4 w-4 text-sky-400" />
+          <span>{t('stats.clusterMemory')}</span>
+          <div className="rounded-xl bg-indigo-500/10 p-2 text-indigo-400">
+            <Cpu className="h-4 w-4" />
+          </div>
         </div>
-        <div className="mt-2.5 flex items-baseline gap-1.5">
+        <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
           <span className="text-2xl font-semibold text-[var(--text-primary)]">
             {(usedMemMb / 1024).toFixed(1)}
           </span>
@@ -75,12 +83,16 @@ export function StatsStrip({ overview }: StatsStripProps) {
 
       <div className="glass-card glass-card-hover rounded-2xl p-4">
         <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-          <span>异常服务</span>
-          <Activity
-            className={`h-4 w-4 ${abnormalPods > 0 ? 'text-rose-400 animate-pulse' : 'text-emerald-400'}`}
-          />
+          <span>{t('stats.abnormalServices')}</span>
+          <div
+            className={`rounded-xl p-2 ${
+              abnormalPods > 0 ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'
+            }`}
+          >
+            <Activity className={`h-4 w-4 ${abnormalPods > 0 ? 'animate-pulse' : ''}`} />
+          </div>
         </div>
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="mt-2 flex items-center gap-2 tabular-nums">
           <span
             className={`text-2xl font-semibold ${
               abnormalPods > 0 ? 'text-rose-400' : 'text-emerald-400'
@@ -90,12 +102,12 @@ export function StatsStrip({ overview }: StatsStripProps) {
           </span>
           {abnormalPods > 0 && (
             <span className="rounded-full border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 text-[10px] text-rose-300">
-              需关注
+              {t('stats.needsAttention')}
             </span>
           )}
         </div>
         <div className="mt-2 text-[11px] text-[var(--text-muted)]">
-          {abnormalPods > 0 ? '存在 CrashLoopBackOff 或未知状态' : '当前无异常崩溃服务'}
+          {abnormalPods > 0 ? t('stats.hasCrash') : t('stats.noCrash')}
         </div>
       </div>
     </section>
